@@ -170,3 +170,4 @@ header small,.tile small,.row small,.opt small,.mu{font-size:1rem!important}.til
 @media(max-width:760px){.tabs{grid-template-columns:auto auto auto auto;justify-content:space-between;padding:0 14px}.tabs button{font-size:1rem;padding-inline:8px}.doc .wg{grid-template-columns:1fr 1fr;gap:12px 10px;padding:12px 14px 16px}.doc .wg span{font-size:1rem}.doc .ends{font-size:1rem}}
 .tr .zoom>span:last-child{position:static;display:block;border-radius:0;background:#000;color:var(--go);text-align:left;padding:6px 14px 10px}
 @media(max-width:760px){.paper .doc .wg{grid-template-columns:1fr 1fr;gap:12px 10px;padding:4px 14px 16px}.paper .doc .wg span,.paper .doc .ends{font-size:1rem}}
+.msg .from{display:block;font:600 1.45rem/1.1 Cor;color:var(--wi);margin-bottom:5px}
