@@ -79,7 +79,7 @@ const mmss = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) +
 const names = l => l.map(t => S.teams[t]).join(', ');
 
 /* ---------- малювання ---------- */
-const me = { team: null }, ui = { tab: 'docs', open: null, who: null, inp: {}, wh: {}, ver: {}, pz: {}, sp: {}, ord: {}, bs: [], role: null, msg: 0, qa: {} };
+const me = { team: null }, ui = { tab: 'docs', open: null, who: null, inp: {}, wh: {}, ver: {}, pz: {}, sp: {}, ord: {}, zm: {}, bs: [], role: null, msg: 0, qa: {} };
 let view = 'phone', html = '', seenStep = -1;
 function put(h) {
   if (h === html || (ui.poly && pr)) return; html = h; const t = document.createElement('template'); t.innerHTML = h; morph(app, t.content); wheels(); flaps();
@@ -279,7 +279,7 @@ const PZ0 = [7, 13, 18, 0, 11, 16, 1, 19, 3, 14, 5, 8, 17, 2, 10, 4, 12, 15, 9, 
 function game(k, l) {
   if (l.kind === 'order') { const o = ui.ord[k] ??= []; return `<div class="st" data-key="ord">${l.ev.map((x, i) => `<button class="opt ord ${o.includes(i) ? 'on' : ''}" data-a="ord" data-v="${k}:${i}" aria-pressed="${o.includes(i)}"><i>${o.includes(i) ? o.indexOf(i) + 1 : ''}</i>${x}</button>`).join('')}<button class="btn" data-a="ordgo" data-v="${k}" ${o.length === l.ev.length ? '' : 'disabled'}>Відімкнути</button></div>` }
   if (l.kind === 'swap') { if (ui.pz[k]?.length !== PZ0.length) ui.pz[k] = [...PZ0]; const a = ui.pz[k]; return `<div class="pz" data-key="pz">${a.map((n, i) => `<button data-a="pz" data-v="${k}:${i}" class="${ui.pick === i ? 'on' : ''}" aria-label="Клаптик ${i + 1}" style="background-image:url(img/${l.img});background-position:${n % PX / (PX - 1) * 100}% ${(n / PX | 0) / (PY - 1) * 100}%"></button>`).join('')}</div>` }
-  const f = ui.sp[k] ??= []; return `<p class="mu only">Гортайте світлину вбік, щоб побачити її всю.</p><div class="span"><div class="spot" data-a="spot" data-v="${k}" data-key="spot"><img src="img/${l.img}" alt="Світлина ресторану">${f.map(i => `<i style="left:${l.spots[i][0] * 100}%;top:${l.spots[i][1] * 100}%"></i>`).join('')}</div></div><p>Знайдено ${f.length} з ${l.n}.${f.map(i => ' ' + l.names[i] + '.').join('')}</p>`;
+  const f = ui.sp[k] ??= [], z = l.zoom && (ui.zm[k] ??= slim() ? 1.34 : 1); return `${z ? `<p class="mu">Наближайте двома пальцями або кнопками, а тоді гортайте.</p>` : '<p class="mu only">Гортайте світлину вбік, щоб побачити її всю.</p>'}<div class="${z ? 'zspan' : 'span'}" data-key="sp${k}"${z ? ` data-z="${k}"` : ''}><div class="spot" data-a="spot" data-v="${k}" data-key="spot"${z ? ` style="width:${z * 100}%"` : ''}><img src="img/${l.img}" draggable="false" alt="${l.alt || 'Світлина ресторану'}">${f.map(i => `<i style="left:${l.spots[i][0] * 100}%;top:${l.spots[i][1] * 100}%"></i>`).join('')}</div></div>${z ? `<div class="zbt"><button data-a="zm" data-v="${k}:-1" aria-label="Віддалити">−</button><button data-a="zm" data-v="${k}:1" aria-label="Наблизити">+</button></div>` : ''}<p>Знайдено ${f.length} з ${l.n}.${f.map(i => ' ' + l.names[i] + '.').join('')}</p>`;
 }
 const BT = 3000, BN = 1000, BR = 10500;   // коли починається мелодія, довжина ноти, коли повтор
 const bellNow = () => { const e = step().id === 'bells' && left() != null ? step().sec * 1000 - left() : -1; for (const o of [BT, BT + BR]) { const i = Math.floor((e - o) / BN); if (e >= o && i < C.bells.length) return [o + ':' + i, C.bells[i]] } return [e < BT ? 'wait' : e < BT + BR ? 'pause' : 'end', -1] };
@@ -449,8 +449,9 @@ const A = {
   async callat(v) { document.querySelector('dialog')?.remove(); if (!calls(me.team).length) await act('call:' + Math.round(now()), { at: v }) },
   async going(v) { const [t, id] = v.split(':'); await act('done:' + id, 1, +t) },
   pz(v) { const [k, i] = v.split(':'), a = ui.pz[k]; if (ui.pick == null) { ui.pick = +i; return } if (ui.pick !== +i) { [a[ui.pick], a[+i]] = [a[+i], a[ui.pick]]; if (a.every((n, j) => n === j)) act('lock:' + k, 1) } ui.pick = null },
+  zm(v) { const [k, d] = v.split(':'), w = document.querySelector(`[data-z="${k}"]`), q = w.getBoundingClientRect(); setZoom(w, ui.zm[k] * (d > 0 ? 1.6 : 1 / 1.6), q.width / 2, q.height / 2) },
   spot(k, b, e) { const l = C.locks[k], q = b.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height, f = ui.sp[k]; if (ui.cool > Date.now()) return toast('Не поспішайте. Придивіться ще раз.');
-    const i = l.spots.findIndex(([a, c, d], n) => !f.includes(n) && Math.hypot(x - a, (y - c) * .75) < d); if (i < 0) { ui.miss = (ui.miss || 0) + 1; const w = ui.miss % 3 === 0; ui.cool = Date.now() + (w ? 20000 : 2500); return toast(w ? 'Знову ні. Порадьтеся 20 секунд і спробуйте ще.' : 'Тут нічого підозрілого.') } f.push(i); if (f.length === l.n) act('lock:' + k, 1) },
+    const i = l.spots.findIndex(([a, c, d], n) => !f.includes(n) && Math.hypot(x - a, (y - c) * .75) < (l.zoom ? Math.max(d, 15 / q.width) : d)); if (i < 0) { ui.miss = (ui.miss || 0) + 1; const w = ui.miss % 3 === 0; ui.cool = Date.now() + (w ? 20000 : 2500); return toast(w ? 'Знову ні. Порадьтеся 20 секунд і спробуйте ще.' : 'Тут нічого підозрілого.') } f.push(i); if (f.length === l.n) act('lock:' + k, 1) },
   bell(v) { play('b' + v + '.mp3'); if (ui.bs.length < C.bells.length) ui.bs.push(+v) }, bellclr() { ui.bs = [] }, bellsend() { act('bells', { s: [...ui.bs] }) },
   vote(v) { act('vote', { o: v }) },
   pin(v) { ui.sheet = ['doc', v] }, link(v) { ui.sheet = ['who', v] }, sheet() { ui.sheet = null }, nop() {},
@@ -492,6 +493,16 @@ document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.p
 document.addEventListener('pointermove', e => { if (!pull || e.pointerId !== pull.id) return; const { x, y, v } = pull; if (Math.hypot(e.clientX - x, e.clientY - y) > 12) pull.far = 1; v.firstChild.setAttribute('d', `M${x} ${y} Q ${(x + e.clientX) / 2} ${(y + e.clientY) / 2 + 24}, ${e.clientX} ${e.clientY}`); const o = document.elementFromPoint(e.clientX, e.clientY)?.closest('.bp'); for (const b of app.querySelectorAll('.bp')) b.classList.toggle('aim', b === o) });
 for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => { if (!pull || e.pointerId !== pull.id) return; const p = pull; pull = null; p.v.remove(); for (const b of app.querySelectorAll('.aim')) b.classList.remove('aim'); if (!p.far) return; const stop = c => { c.stopPropagation(); c.preventDefault() }; document.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => document.removeEventListener('click', stop, true), 80);
   const o = n === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('.bp'); if (o) { if (links(me.team).some(([d, q]) => d === p.k && q === o.dataset.v)) return toast('Ця нитка вже є.'); try { navigator.vibrate?.(30) } catch {} act(`ln:${p.k}:${o.dataset.v}:${Date.now()}`, 1).then(draw) } });
+
+/* збільшення картини: двома пальцями, кнопками або коліщатком */
+function setZoom(w, z, x, y) { const k = w.dataset.z, o = ui.zm[k], n = Math.max(1, Math.min(7, z)), s = w.firstElementChild; if (n === o) return; const X = (w.scrollLeft + x) * n / o - x, Y = (w.scrollTop + y) * n / o - y; ui.zm[k] = n; s.style.width = n * 100 + '%'; w.scrollLeft = X; w.scrollTop = Y }
+let pinch = null, pinched = 0;
+const two = (e, w) => { const [a, b] = e.touches, q = w.getBoundingClientRect(); return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left, y: (a.clientY + b.clientY) / 2 - q.top } };
+document.addEventListener('touchstart', e => { const w = e.touches.length === 2 && e.target.closest?.('.zspan'); if (w) { const p = two(e, w); pinch = { w, d: p.d, z: ui.zm[w.dataset.z], x: p.x, y: p.y }; e.preventDefault() } }, { passive: false });
+document.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const p = two(e, pinch.w); pinch.w.scrollLeft -= p.x - pinch.x; pinch.w.scrollTop -= p.y - pinch.y; pinch.x = p.x; pinch.y = p.y; setZoom(pinch.w, pinch.z * p.d / pinch.d, p.x, p.y) }, { passive: false });
+for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (pinch && e.touches.length < 2) { pinch = null; pinched = Date.now() } });
+document.addEventListener('click', e => { if (Date.now() - pinched < 400 && e.target.closest?.('.zspan')) { e.stopPropagation(); e.preventDefault() } }, true);
+document.addEventListener('wheel', e => { const w = e.ctrlKey && e.target.closest?.('.zspan'); if (w) { e.preventDefault(); const q = w.getBoundingClientRect(); setZoom(w, ui.zm[w.dataset.z] * Math.exp(-e.deltaY / 200), e.clientX - q.left, e.clientY - q.top) } }, { passive: false });
 
 /* ---------- запуск ---------- */
 function route() {
