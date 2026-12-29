@@ -296,7 +296,7 @@ function clack(p) { try { navigator.vibrate?.(p < 1 ? 30 : 10) } catch {} try { 
 const lit = (t, k) => !ev(t, 'fz:' + k);
 function torn(t, k) {
   const l = C.locks[k], o = [...l.start], r = [...l.turn], done = new Set(), go = ([m, to]) => { if (to == null) r[m]++; else { const at = o.indexOf(m); o[at] = o[to]; o[to] = m } };
-  for (const e of evs(t, `st:${k}:`)) { done.add(e[2]); e[3].l.forEach(go) } for (const p of ui.po) if (p.k === k && p.t === t && !done.has(p.id)) go(p.o); return { o, r, ok: r.every(x => x % 4 === 0) && o.every((x, i) => x === i) };
+  for (const e of evs(t, `pc:${k}:`)) { done.add(e[2]); (e[3]?.l || []).forEach(go) } for (const p of ui.po) if (p.k === k && p.t === t && !done.has(p.id)) go(p.o); return { o, r, ok: r.every(x => x % 4 === 0) && o.every((x, i) => x === i) };
 }
 // хід видно одразу, а команді він летить пачкою; якщо зв'язок зник, пробуємо ще
 let tsend = 0;
@@ -306,8 +306,8 @@ async function tornSend() {
   if (tbusy) return; tbusy = true;
   try {
     for (;;) {
-      ui.po = ui.po.filter(p => !(p.id && ev(p.t, p.id))); const f = ui.po[0]; if (!f || !code || evs(f.t, `st:${f.k}:`).length > 170) break;
-      const id = f.id || `st:${f.k}:${PID}-${Math.round(now())}`; if (!f.id) ui.po.filter(p => !p.id && p.t === f.t && p.k === f.k).slice(0, 40).forEach(p => { p.id = id });
+      ui.po = ui.po.filter(p => !(p.id && ev(p.t, p.id))); const f = ui.po[0]; if (!f || !code || evs(f.t, `pc:${f.k}:`).length > 170) break;
+      const id = f.id || `pc:${f.k}:${PID}-${Math.round(now())}`; if (!f.id) ui.po.filter(p => !p.id && p.t === f.t && p.k === f.k).slice(0, 40).forEach(p => { p.id = id });
       const b = ui.po.filter(p => p.id === id); if (!await act(id, { l: b.map(p => p.o) }, f.t) && !ev(f.t, id)) await new Promise(r => setTimeout(r, 1500)); else if (!ev(f.t, id)) { await new Promise(r => setTimeout(r, 300)); await sync() }
     }
   } finally { tbusy = false }
