@@ -8,7 +8,7 @@ const NAMES = ['Нічний патруль', 'Верхня полиця', 'Ст
 
 /* ---------- зв'язок ---------- */
 const mem = { g: null, ev: [] };   // демо: усе в пам'яті сторінки, копія в браузері на випадок перезавантаження
-const keepDemo = () => { if (DEMO && mem.g) LS.set('demo', { g: mem.g, ev: mem.ev, at: Date.now(), team: me.team, view, ui: Object.fromEntries(['solo', 'said', 'tab', 'who', 'open', 'qa', 'ver', 'wh', 'pz', 'sp', 'clk', 'bs', 'inp'].map(k => [k, ui[k]])) }) };
+const keepDemo = () => { if (DEMO && mem.g) LS.set('demo', { g: mem.g, ev: mem.ev, at: Date.now(), team: me.team, view, ui: Object.fromEntries(['solo', 'said', 'tab', 'who', 'open', 'qa', 'ver', 'wh', 'pz', 'sp', 'fz', 'bs', 'inp'].map(k => [k, ui[k]])) }) };
 function backDemo() { const d = LS.get('demo'); if (!d?.g || Date.now() - d.at > 864e5) return false; mem.g = d.g; mem.ev = d.ev; me.team = d.team; Object.assign(ui, d.ui); hostKey = 'demo'; view = d.view || 'phone'; const keep = { ...d.ui }; code = '2027'; S = d.g.state; EV = d.ev.slice(); since = EV.at(-1)?.[0] || 0; seenStep = S.step; sync().then(() => { Object.assign(ui, keep); draw(); toast('Гру відновлено з того самого місця.') }); return true }
 addEventListener('pagehide', keepDemo);
 async function rpc(fn, a) {
@@ -79,7 +79,7 @@ const mmss = ms => { const s = Math.ceil(ms / 1000); return Math.floor(s / 60) +
 const names = l => l.map(t => S.teams[t]).join(', ');
 
 /* ---------- малювання ---------- */
-const me = { team: null }, ui = { tab: 'docs', open: null, who: null, inp: {}, wh: {}, ver: {}, pz: {}, sp: {}, clk: {}, zm: {}, bs: [], role: null, msg: 0, qa: {} };
+const me = { team: null }, ui = { tab: 'docs', open: null, who: null, inp: {}, wh: {}, ver: {}, pz: {}, sp: {}, fz: [], po: [], zm: {}, bs: [], role: null, msg: 0, qa: {} };
 let view = 'phone', html = '', seenStep = -1;
 function put(h) {
   if (h === html || (ui.poly && pr)) return; html = h; const t = document.createElement('template'); t.innerHTML = h; morph(app, t.content); wheels(); flaps();
@@ -229,8 +229,8 @@ function tabLocks(t) {
   return LOCKS.filter(k => C.locks[k].act <= actNo()).sort((a, b) => C.locks[b].act - C.locks[a].act || (a < b ? -1 : 1)).map(k => {
     const l = C.locks[k], r = rank(k, t);
     if (r >= 0) return `<div class="lock" data-key="${k}-ok"><h3>${l.t}</h3><p>Відімкнено, ${10 + ([5, 3, 1][r] || 0)} балів.${r === 0 ? ' Ви були першими!' : ''}</p>${l.open ? `<button class="mini" data-a="doc" data-v="${l.open}">Відкрити доказ</button>` : ''}</div>`;
-    const h = [0, 1].filter(i => ev(t, `hint:${k}:${i}`) || ev(t, `free:${k}:${i}`)), fr = freeHint(t);
-    return `<div class="lock" data-key="${k}">${art('lk-' + k)}<h3>${l.t}</h3><p>${l.q}</p>${h.map(i => `<p class="mu">Підказка: ${l.hints[i]}</p>`).join('')}${l.kind ? game(k, l) : `<form data-f="lock" data-k="${k}">${WH[k] ? wheelHtml(k) : `<input id="in-${k}" autocomplete="off" aria-label="${esc(l.t)}: відповідь" placeholder="${l.ph}">`}<button class="btn">Відімкнути</button></form>`}${h.length < 2 ? `<button class="back" data-a="hint" data-v="${k}:${h.length}">${fr ? 'Взяти підказку без втрати балів' : ui.ask === k ? 'Точно взяти? Мінус 5 балів' : 'Взяти підказку за 5 балів'}</button>` : ''}</div>`
+    const h = [0, 1].filter(i => ev(t, `hint:${k}:${i}`) || ev(t, `free:${k}:${i}`)), fr = freeHint(t), nh = l.q2 ? (lit(t, k) ? 0 : 1) : h.length;
+    return `<div class="lock" data-key="${k}">${art('lk-' + k)}<h3>${l.t}</h3><p>${l.q2 && !lit(t, k) ? l.q2 : l.q}</p>${h.map(i => `<p class="mu">Підказка: ${l.hints[i]}</p>`).join('')}${l.kind ? game(k, l) : `<form data-f="lock" data-k="${k}">${WH[k] ? wheelHtml(k) : `<input id="in-${k}" autocomplete="off" aria-label="${esc(l.t)}: відповідь" placeholder="${l.ph}">`}<button class="btn">Відімкнути</button></form>`}${nh < 2 && !h.includes(nh) ? `<button class="back" data-a="hint" data-v="${k}:${nh}">${fr ? 'Взяти підказку без втрати балів' : ui.ask === k ? 'Точно взяти? Мінус 5 балів' : 'Взяти підказку за 5 балів'}</button>` : ''}</div>`
   }).join('');
 }
 const markOf = (t, k) => evs(t, `mk:${k}:`).at(-1)?.[3];
@@ -285,18 +285,32 @@ const coverTo = (t, k) => { const m = misses(t, k), n = m.length / 3 | 0; return
 let hadSp = null, mySp = new Set();
 function spotSync() {
   if (view !== 'phone' || me.team == null || !S) { hadSp = null; return } const all = [];
+  for (const k of LOCKS) if (C.locks[k].kind === 'torn' && !lit(me.team, k) && torn(me.team, k).ok && !ev(me.team, 'lock:' + k) && !ui['done' + k]) { ui['done' + k] = 1; setTimeout(() => act('lock:' + k, 1), 700) }
   for (const k of LOCKS) if (C.locks[k].kind === 'spot') { const f = foundSp(me.team, k); f.forEach(i => all.push(k + ':' + i)); if (f.length >= C.locks[k].n && !ev(me.team, 'lock:' + k) && !ui['done' + k]) { ui['done' + k] = 1; act('lock:' + k, 1) } }
   if (hadSp) for (const x of all) if (!hadSp.has(x) && !mySp.has(x)) { const [k, i] = x.split(':'); toast('Ваша команда знайшла: ' + C.locks[k].names[i].split(':')[0]) }
   hadSp = new Set(all);
 }
-const hm = m => (m >= 30 ? '21:' : '22:') + String(m).padStart(2, '0'), at = (m, r) => [150 + r * Math.sin(m * Math.PI / 30), 150 - r * Math.cos(m * Math.PI / 30)].map(n => n.toFixed(1)).join(' ');
-function clockHtml(k) {
-  const [a, b] = ui.clk[k] ??= [40, 15], on = ui.hand || 0, d = (b - a + 60) % 60, hand = (m, i) => `<g class="hd${i} ${on === i ? 'on' : ''}"><path d="M150 150L${at(m, 78)}"/><circle cx="${at(m, 78).split(' ')[0]}" cy="${at(m, 78).split(' ')[1]}" r="13"/></g>`;
-  return `<div class="clk" data-key="clk" data-k="${k}"><svg viewBox="0 0 300 300" role="img" aria-label="Годинник: від ${hm(a)} до ${hm(b)}"><circle class="rim" cx="150" cy="150" r="145"/><circle class="face" cx="150" cy="150" r="134"/>${d ? `<path class="arc" d="M150 150L${at(a, 78)}A78 78 0 ${d > 30 ? 1 : 0} 1 ${at(b, 78)}Z"/>` : ''}${Array.from({ length: 60 }, (_, m) => `<path class="tk${m % 5 ? '' : ' b'}" d="M${at(m, 131)}L${at(m, m % 5 ? 126 : 121)}"/>`).join('')}${Array.from({ length: 12 }, (_, i) => `<text x="${at(i * 5, 110).split(' ')[0]}" y="${+at(i * 5, 110).split(' ')[1] + 6}">${String(i * 5).padStart(2, '0')}</text>`).join('')}${hand(a, 0)}${hand(b, 1)}<circle class="hub" cx="150" cy="150" r="8"/></svg></div>
-  <div class="cks">${[['Від', a], ['До', b]].map(([n, m], i) => `<div class="${on === i ? 'on' : ''}"><button data-a="ck" data-v="${k}:${i}:-1" aria-label="${n}: на хвилину раніше">−</button><button data-a="ck" data-v="${k}:${i}:0"><small>${n}</small><b>${hm(m)}</b></button><button data-a="ck" data-v="${k}:${i}:1" aria-label="${n}: на хвилину пізніше">+</button></div>`).join('')}</div><button class="btn" data-a="ckgo" data-v="${k}">Відімкнути</button>`;
+// порваний рахунок: ходи команди відтворюються за порядком, тож на всіх телефонах картина однакова
+const JAG = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ...Array.from({ length: 7 }, (_, s) => Array.from({ length: 11 }, (_, i) => Math.sin((s + 1) * 12.9 + i * (4.1 + s)) * 1.7)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+const lit = (t, k) => !ev(t, 'fz:' + k);
+function torn(t, k) {
+  const l = C.locks[k], o = [...l.start], f = new Set(l.flip), done = new Set(), go = ([m, to]) => { if (to == null) f.has(m) ? f.delete(m) : f.add(m); else { o.splice(o.indexOf(m), 1); o.splice(to, 0, m) } };
+  for (const e of evs(t, `st:${k}:`)) { done.add(e[2]); go(e[3].o) } for (const p of ui.po) if (p.k === k && p.t === t && !done.has(p.id)) go(p.o); return { o, f, ok: !f.size && o.every((x, i) => x === i) };
+}
+async function tornMove(k, o) {
+  const t = me.team, p = { k, t, o, id: `st:${k}:${PID}-${Math.round(now())}` }; ui.po.push(p); draw(); try { navigator.vibrate?.(8) } catch {}
+  if (evs(t, `st:${k}:`).length < 140 && !await act(p.id, { o })) { ui.po = ui.po.filter(x => x !== p); draw() }
+}
+function tornHtml(k, l) {
+  const t = me.team;
+  if (lit(t, k)) { const on = ui.fz; return `<div class="fz ${ui.fzbad ? 'bad' : ''}" data-key="fz"><div class="fzs">${l.dev.map((n, i) => `<button class="${on.includes(i) ? 'on' : ''}" data-a="fz" data-v="${i}" aria-pressed="${on.includes(i)}"><i></i><span>${n}</span></button>`).join('')}</div><button class="btn" data-a="fzgo" data-v="${k}" ${on.length ? '' : 'disabled'}>Підняти важіль</button></div>` }
+  const { o, f } = torn(t, k), W = 100 / l.n, d = ui.tr?.k === k ? ui.tr : null;
+  return `<div class="tn" data-key="tn" data-k="${k}" role="group" aria-label="Смужки рахунку">${Array.from({ length: l.n }, (_, m) => {
+    const pos = o.indexOf(m), L = JAG[m], R = JAG[m + 1], P = [...L.map((v, i) => `${8 + v * 4}% ${i * 10}%`), ...R.map((v, i) => `${92 + v * 4}% ${i * 10}%`).reverse()].join(',');
+    const drag = d && d.m === m; return `<button class="ts ${drag ? 'dr' : ''}" data-m="${m}" data-key="ts${m}" aria-label="Смужка ${pos + 1}" style="width:${W}%;left:${pos * W}%;transform:translateX(${drag ? d.dx : 0}px)"><i style="transform:rotate(${f.has(m) ? 180 : 0}deg);clip-path:polygon(${P});background-image:url(img/${l.img});background-size:${l.n / 1.19047 * 100}% 100%;background-position:${((m * W - W * .095238) / (100 - W * 1.190476) * 100).toFixed(3)}% 0"></i></button>` }).join('')}</div>`;
 }
 function game(k, l) {
-  if (l.kind === 'clock') return clockHtml(k);
+  if (l.kind === 'torn') return tornHtml(k, l);
   if (l.kind === 'swap') { if (ui.pz[k]?.length !== PZ0.length) ui.pz[k] = [...PZ0]; const a = ui.pz[k]; return `<div class="pz" data-key="pz">${a.map((n, i) => `<button data-a="pz" data-v="${k}:${i}" class="${ui.pick === i ? 'on' : ''}" aria-label="Клаптик ${i + 1}" style="background-image:url(img/${l.img});background-position:${n % PX / (PX - 1) * 100}% ${(n / PX | 0) / (PY - 1) * 100}%"></button>`).join('')}</div>` }
   const f = foundSp(me.team, k), z = l.zoom && (ui.zm[k] ??= slim() ? 1.34 : 1); const cv = z ? covered(me.team, k) : 0; return `${z ? `<p class="mu">Наближайте двома пальцями або кнопками, гортайте й торкайтеся знахідки. За три хибні дотики команди картину накриють.</p>` : '<p class="mu only">Гортайте світлину вбік, щоб побачити її всю.</p>'}<div class="zw" data-key="zw${k}"><div class="${z ? 'zspan' : 'span'}" data-key="sp${k}"${z ? ` data-z="${k}"` : ''}><div class="spot" data-a="spot" data-v="${k}" data-key="spot"${z ? ` style="width:${z * 100}%"` : ''}><img src="img/${l.img}" draggable="false" alt="${l.alt || 'Світлина ресторану'}">${f.map(i => `<i style="left:${l.spots[i][0] * 100}%;top:${l.spots[i][1] * 100}%"></i>`).join('')}</div></div>${cv ? `<div class="cover" data-key="cov"><b data-cov="${k}">${cv}</b><p>Професор накрив картину: навмання тицяти не можна. Поки що порадьтеся, що і де ви бачили.</p></div>` : ''}</div>${z ? `<div class="zbt"><button data-a="zm" data-v="${k}:-1" aria-label="Віддалити">−</button><button data-a="zm" data-v="${k}:1" aria-label="Наблизити">+</button></div>` : ''}<p>Знайдено ${f.length} з ${l.n}.</p>${f.length ? `<ul class="todo">${f.map(i => `<li>${l.names[i]}</li>`).join('')}</ul>` : ''}`;
 }
@@ -466,8 +480,8 @@ const A = {
   async callat(v) { document.querySelector('dialog')?.remove(); if (!calls(me.team).length) await act('call:' + Math.round(now()), { at: v }) },
   async going(v) { const [t, id] = v.split(':'); await act('done:' + id, 1, +t) },
   pz(v) { const [k, i] = v.split(':'), a = ui.pz[k]; if (ui.pick == null) { ui.pick = +i; return } if (ui.pick !== +i) { [a[ui.pick], a[+i]] = [a[+i], a[ui.pick]]; if (a.every((n, j) => n === j)) act('lock:' + k, 1) } ui.pick = null },
-  ck(v) { const [k, i, d] = v.split(':').map((x, n) => n ? +x : x); ui.hand = i; ui.clk[k][i] = (ui.clk[k][i] + d + 60) % 60 },
-  ckgo(k) { if (ui.cool > Date.now()) return toast('Не поспішайте. Перечитайте журнал.'); if (C.locks[k].a.every((m, i) => m === ui.clk[k][i])) return act('lock:' + k, 1); ui.cool = Date.now() + 10000; toast('Замок не піддався. Порадьтеся 10 секунд і спробуйте ще.') },
+  fz(v) { const i = +v; ui.fz = ui.fz.includes(i) ? ui.fz.filter(x => x !== i) : [...ui.fz, i]; ui.fzbad = 0; try { navigator.vibrate?.(8) } catch {} },
+  fzgo(k) { if (ui.cool > Date.now()) return toast(`Щиток ще гарячий. Зачекайте ${Math.ceil((ui.cool - Date.now()) / 1000)} с.`); const a = C.locks[k].a; if (a.length === ui.fz.length && a.every(x => ui.fz.includes(x))) { try { navigator.vibrate?.(200) } catch {} return act('fz:' + k, 1) } ui.cool = Date.now() + 10000; ui.fzbad = 1; toast('Світло горить собі далі. Отже, того вечора було ввімкнено не це.') },
   zm(v) { const [k, d] = v.split(':'), w = document.querySelector(`[data-z="${k}"]`), q = w.getBoundingClientRect(); setZoom(w, ui.zm[k] * (d > 0 ? 1.6 : 1 / 1.6), q.width / 2, q.height / 2) },
   spot(k, b, e) { const l = C.locks[k], q = b.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height, f = foundSp(me.team, k); if (l.zoom && covered(me.team, k)) return; if (l.zoom && ui.zm[k] < 3.4) return toast('Здалеку не розгледіти. Спершу наблизьте це місце.'); if (ui.cool > Date.now()) return toast('Не поспішайте. Придивіться ще раз.');
     const near = n => Math.hypot(x - l.spots[n][0], (y - l.spots[n][1]) * .75) < (l.zoom ? Math.max(l.spots[n][2], 15 / q.width) : l.spots[n][2]); if (f.some(near)) return toast('Це вже знайдено.'); const i = l.spots.findIndex((_, n) => near(n));
@@ -484,7 +498,7 @@ const A = {
   bye() { document.querySelector('dialog')?.remove(); hush(); A.new(); view = 'host'; scrollTo(0, 0) },
   async said() { ui.said = S.step; const id = step().id; if (id === 'bells') { hush(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {} tune = play('bells.mp3') } if (id === 'film') { if (!snd) loud(); draw(); const v = document.getElementById('film'); if (v) { v.muted = false; v.play().catch(() => {}) } } else if (['blitz', 'bq', 'bells'].includes(id)) await go(S.step) },
   async solonext() { if (S.step === 0 && (me.team == null || !members(me.team)[PID])) return toast('Спершу оберіть команду й роль.'); if (step().id === 'version' && !ver(me.team)) return toast('Спершу надішліть відповідь.'); if (step().id === 'vote' && !ev(me.team, 'vote') && !wrongAll()) return toast('Спершу віддайте голос: від нього залежить кінцівка.'); if (early()) return sure('solo'); return soloGo() },
-  new() { mem.g = null; mem.ev = []; LS.set('demo', null); ui.sheet = null; ui.solo = false; ui.poly = null; ui.wh = {}; ui.open = ui.who = ui.pin = ui.pick = null; ui.pz = {}; ui.sp = {}; mySp.clear(); hadSp = null; for (const k of LOCKS) delete ui['done' + k]; ui.clk = {}; ui.hand = 0; ui.miss = 0; ui.bs = []; ui.tab = 'docs'; LS.set('host', null); hostKey = null; document.querySelector('dialog')?.remove(); setCode(null); me.team = null; ui.ver = {}; ui.qa = {} }, newask() { dlg('<h2>Почати нову гру?</h2><p style="margin:12px 0 18px">Поточна гра зникне з цього пульта, а гравцям знадобиться новий код.</p><button class="btn" data-a="new">Так, нова гра</button>') },
+  new() { mem.g = null; mem.ev = []; LS.set('demo', null); ui.sheet = null; ui.solo = false; ui.poly = null; ui.wh = {}; ui.open = ui.who = ui.pin = ui.pick = null; ui.pz = {}; ui.sp = {}; mySp.clear(); hadSp = null; for (const k of LOCKS) delete ui['done' + k]; ui.fz = []; ui.po = []; ui.tr = null; ui.miss = 0; ui.bs = []; ui.tab = 'docs'; LS.set('host', null); hostKey = null; document.querySelector('dialog')?.remove(); setCode(null); me.team = null; ui.ver = {}; ui.qa = {} }, newask() { dlg('<h2>Почати нову гру?</h2><p style="margin:12px 0 18px">Поточна гра зникне з цього пульта, а гравцям знадобиться новий код.</p><button class="btn" data-a="new">Так, нова гра</button>') },
   step(v) { return v === '1' && early() ? sure('step') : go(S.step + +v) }, stay() { document.querySelector('dialog')?.remove() },
   finish(v) { document.querySelector('dialog')?.remove(); return v === 'solo' ? soloGo() : go(S.step + 1) },
   backact() { return go(idx('act3')).then(() => { ui.said = S.step; A.view('phone') }) }, steps() { dlg(`<h2 style="margin-bottom:12px">Перейти до етапу</h2><div class="steps">${C.steps.map((s, i) => `<button data-a="jump" data-v="${i}" class="${i === S.step ? 'on' : ''}">${s.n}</button>`).join('')}</div>`) }, jump(v) { document.querySelector('dialog')?.remove(); return go(+v) }, close() { document.querySelector('dialog')?.remove() },
@@ -519,12 +533,11 @@ for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e =
 function setZoom(w, z, x, y) { const k = w.dataset.z, o = ui.zm[k], n = Math.max(1, Math.min(12, z)), s = w.firstElementChild; if (n === o) return; const X = (w.scrollLeft + x) * n / o - x, Y = (w.scrollTop + y) * n / o - y; ui.zm[k] = n; s.style.width = n * 100 + '%'; w.scrollLeft = X; w.scrollTop = Y }
 let pinch = null, pinched = 0;
 const two = (e, w) => { const [a, b] = e.touches, q = w.getBoundingClientRect(); return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left, y: (a.clientY + b.clientY) / 2 - q.top } };
-// стрілки вокзального годинника тягнуться пальцем
-let ckd = null;
-const ckm = (e, c) => { const r = c.getBoundingClientRect(), m = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 30 / Math.PI; return (Math.round(m) + 60) % 60 };
-document.addEventListener('pointerdown', e => { const c = e.target.closest?.('.clk'); if (!c) return; e.preventDefault(); const h = ui.clk[c.dataset.k], m = ckm(e, c), g = x => Math.min((x - m + 60) % 60, (m - x + 60) % 60); const i = g(h[0]) === g(h[1]) ? ui.hand || 0 : g(h[0]) < g(h[1]) ? 0 : 1; ui.hand = i; ckd = { c, id: e.pointerId, i }; h[i] = m; draw() });
-document.addEventListener('pointermove', e => { if (!ckd || e.pointerId !== ckd.id) return; const h = ui.clk[ckd.c.dataset.k], m = ckm(e, ckd.c); if (h[ckd.i] !== m) { h[ckd.i] = m; try { navigator.vibrate?.(5) } catch {} draw() } });
-for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { ckd = null });
+// смужки рахунку: тягнути – переставити, торкнутися – перевернути
+document.addEventListener('pointerdown', e => { const b = e.target.closest?.('.ts'); if (!b || ui.tr) return; const w = b.parentNode, k = w.dataset.k, m = +b.dataset.m; ui.tr = { k, m, id: e.pointerId, x: e.clientX, dx: 0, w: w.offsetWidth / C.locks[k].n, at: torn(me.team, k).o.indexOf(m) }; draw() });
+document.addEventListener('pointermove', e => { const d = ui.tr; if (!d || e.pointerId !== d.id) return; d.dx = Math.round(e.clientX - d.x); if (Math.abs(d.dx) > 7) d.mv = 1; draw() });
+document.addEventListener('pointerup', e => { const d = ui.tr; if (!d || e.pointerId !== d.id) return; ui.tr = null; const to = Math.max(0, Math.min(C.locks[d.k].n - 1, d.at + Math.round(d.dx / d.w))); if (!d.mv) tornMove(d.k, [d.m]); else if (to !== d.at) tornMove(d.k, [d.m, to]); else draw() });
+document.addEventListener('pointercancel', e => { if (ui.tr?.id === e.pointerId) { ui.tr = null; draw() } });
 document.addEventListener('touchstart', e => { const w = e.touches.length === 2 && e.target.closest?.('.zspan'); if (w) { const p = two(e, w); pinch = { w, d: p.d, z: ui.zm[w.dataset.z], x: p.x, y: p.y }; e.preventDefault() } }, { passive: false });
 document.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const p = two(e, pinch.w); pinch.w.scrollLeft -= p.x - pinch.x; pinch.w.scrollTop -= p.y - pinch.y; pinch.x = p.x; pinch.y = p.y; setZoom(pinch.w, pinch.z * p.d / pinch.d, p.x, p.y) }, { passive: false });
 for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (pinch && e.touches.length < 2) { pinch = null; pinched = Date.now() } });
