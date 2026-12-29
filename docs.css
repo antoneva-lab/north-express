@@ -1,0 +1,20 @@
+.sg{font:600 1.6em/1 Hand,cursive;color:#1b2c78}
+.doc{font:400 1.06rem/1.5 Jost,sans-serif;color:#141a2a}
+.paper{background:#f4eddf;color:#141a2a;padding:30px 26px;border-radius:18px}.paper h2{font-size:2.5rem;line-height:.98;margin-bottom:16px}.paper .fig{margin:0 0 18px;border-radius:10px}
+.doc b{font-weight:600;color:inherit}.doc p{margin:.55em 0}.doc h4{font:600 1.5em/1.1 Cor,serif;margin:1.1em 0 .35em;color:#6b1529}
+.doc ul{margin:.3em 0;padding-left:1.1em}.doc table{border-collapse:collapse;width:100%;margin:.4em 0}
+.doc td{padding:.46em 0;border-top:1px solid #141a2a24;vertical-align:top}.doc tr:first-child td{border-top:0}
+.doc .log{font:400 .94em/1.45 Type,monospace}.doc .log td:first-child{width:4.3em;font-weight:700;color:#6b1529}
+.doc .kv td:last-child{text-align:right;font-weight:600}
+.doc .train{display:grid;grid-template-columns:repeat(4,1fr);gap:.35em;margin:.6em 0 1.1em}
+.doc .train div{background:#6b1529;color:#f6ead2;border-radius:.7em .7em .2em .2em;padding:.7em .6em;font:400 .84em/1.3 Jost;}
+.doc .train b{display:block;font:600 1.45em/1.1 Cor}
+.doc .tr img{width:100%;display:block;border-radius:10px 10px 0 0}.doc .wg{display:grid;grid-template-columns:23.5fr 27fr 22.5fr 25fr;background:#000;color:#f4eddf;border-radius:0 0 10px 10px;padding:0 2% 12px;margin-bottom:1em}.doc .wg span{font-size:.76em;line-height:1.25;padding-right:.5em}.doc .wg b{display:block;color:#c9a86a}
+.doc .coupe{display:grid;grid-template-columns:repeat(6,1fr);border:2px solid #6b1529;border-radius:.3em;overflow:hidden}
+.doc .coupe i{font:500 1.7em/1 Jost;padding:.35em .4em 1.4em;border-left:2px solid #6b1529;color:#6b1529}.doc .coupe i:first-child{border:0}
+.doc .ends{display:flex;justify-content:space-between;font-size:.9em;margin-top:.3em}
+.doc blockquote{margin:0;padding:.7em 0;border-top:1px solid #141a2a24;font:600 1.42em/1.12 Hand;color:#1c2b66}.doc blockquote:first-child{border:0}
+.doc cite{display:block;font-style:normal;margin-top:.15em}.doc em{display:block;font-style:normal;color:#8a1a2e;margin-top:.3em}
+.doc .rec{padding-left:0;list-style:none;font:600 1.42em/1.15 Hand;color:#1c2b66}.doc .rec li{padding:.4em 0;border-top:1px solid #141a2a24}.doc .rec li:first-child{border:0}
+.doc .type{font:400 .96em/1.55 Type}
+@media(max-width:480px){.doc .train{grid-template-columns:1fr 1fr}}
