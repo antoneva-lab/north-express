@@ -118,7 +118,7 @@ function tick() {
   const out = l === 0; if (out !== wasOut) { const w = wasOut; wasOut = out; if (w !== null && out && view === 'screen') ding(2); if (w !== null) draw() }
 }
 function onStep(first) {
-  ui.open = ui.sheet = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
+  ui.open = ui.sheet = null; ui.tbl = 0; ui.tr = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
   if (view === 'screen' && !first && step().id !== 'film') ding(1);
 }
 let ticker = '';
@@ -285,23 +285,32 @@ const coverTo = (t, k) => { const m = misses(t, k), n = m.length / 3 | 0; return
 let hadSp = null, mySp = new Set();
 function spotSync() {
   if (view !== 'phone' || me.team == null || !S) { hadSp = null; return } const all = [];
-  for (const k of LOCKS) if (C.locks[k].kind === 'torn' && !lit(me.team, k) && torn(me.team, k).ok && !ev(me.team, 'lock:' + k) && !ui['done' + k]) { ui['done' + k] = 1; setTimeout(() => act('lock:' + k, 1), 700) }
+  for (const k of LOCKS) if (C.locks[k].kind === 'torn' && !lit(me.team, k) && torn(me.team, k).ok && !ev(me.team, 'lock:' + k) && !ui['done' + k]) { ui['done' + k] = 1; setTimeout(async () => { if (!await act('lock:' + k, 1) && !ev(me.team, 'lock:' + k)) delete ui['done' + k]; else if (ui.tbl) { ui.tbl = 0; draw() } }, 1900) }
   for (const k of LOCKS) if (C.locks[k].kind === 'spot') { const f = foundSp(me.team, k); f.forEach(i => all.push(k + ':' + i)); if (f.length >= C.locks[k].n && !ev(me.team, 'lock:' + k) && !ui['done' + k]) { ui['done' + k] = 1; act('lock:' + k, 1) } }
   if (hadSp) for (const x of all) if (!hadSp.has(x) && !mySp.has(x)) { const [k, i] = x.split(':'); toast('Ваша команда знайшла: ' + C.locks[k].names[i].split(':')[0]) }
   hadSp = new Set(all);
 }
 // порваний рахунок: ходи команди відтворюються за порядком, тож на всіх телефонах картина однакова
-const JAG = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ...Array.from({ length: 7 }, (_, s) => Array.from({ length: 11 }, (_, i) => Math.sin((s + 1) * 12.9 + i * (4.1 + s)) * 1.7)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 let fx = null;   // клацання рубильника
 function clack(p) { try { navigator.vibrate?.(p < 1 ? 30 : 10) } catch {} try { fx ||= new (window.AudioContext || webkitAudioContext)(); fx.resume(); const t = fx.currentTime + .13, n = fx.sampleRate * .09 | 0, b = fx.createBuffer(1, n, fx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 14); const s = fx.createBufferSource(), f = fx.createBiquadFilter(), g = fx.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 2100 * p; f.Q.value = .8; g.gain.value = .9; s.connect(f).connect(g).connect(fx.destination); s.start(t) } catch {} }
 const lit = (t, k) => !ev(t, 'fz:' + k);
 function torn(t, k) {
-  const l = C.locks[k], o = [...l.start], f = new Set(l.flip), done = new Set(), go = ([m, to]) => { if (to == null) f.has(m) ? f.delete(m) : f.add(m); else { o.splice(o.indexOf(m), 1); o.splice(to, 0, m) } };
-  for (const e of evs(t, `st:${k}:`)) { done.add(e[2]); go(e[3].o) } for (const p of ui.po) if (p.k === k && p.t === t && !done.has(p.id)) go(p.o); return { o, f, ok: !f.size && o.every((x, i) => x === i) };
+  const l = C.locks[k], o = [...l.start], r = [...l.turn], done = new Set(), go = ([m, to]) => { if (to == null) r[m]++; else { const at = o.indexOf(m); o[at] = o[to]; o[to] = m } };
+  for (const e of evs(t, `st:${k}:`)) { done.add(e[2]); e[3].l.forEach(go) } for (const p of ui.po) if (p.k === k && p.t === t && !done.has(p.id)) go(p.o); return { o, r, ok: r.every(x => x % 4 === 0) && o.every((x, i) => x === i) };
 }
-async function tornMove(k, o) {
-  const t = me.team, p = { k, t, o, id: `st:${k}:${PID}-${Math.round(now())}` }; ui.po.push(p); draw(); try { navigator.vibrate?.(8) } catch {}
-  if (evs(t, `st:${k}:`).length < 140 && !await act(p.id, { o })) { ui.po = ui.po.filter(x => x !== p); draw() }
+// хід видно одразу, а команді він летить пачкою; якщо зв'язок зник, пробуємо ще
+let tsend = 0;
+function tornMove(k, o) { ui.po.push({ k, t: me.team, o, id: null }); draw(); clearTimeout(tsend); tsend = setTimeout(tornSend, 120) }
+let tbusy = false;
+async function tornSend() {
+  if (tbusy) return; tbusy = true;
+  try {
+    for (;;) {
+      ui.po = ui.po.filter(p => !(p.id && ev(p.t, p.id))); const f = ui.po[0]; if (!f || !code || evs(f.t, `st:${f.k}:`).length > 170) break;
+      const id = f.id || `st:${f.k}:${PID}-${Math.round(now())}`; if (!f.id) ui.po.filter(p => !p.id && p.t === f.t && p.k === f.k).slice(0, 40).forEach(p => { p.id = id });
+      const b = ui.po.filter(p => p.id === id); if (!await act(id, { l: b.map(p => p.o) }, f.t) && !ev(f.t, id)) await new Promise(r => setTimeout(r, 1500)); else if (!ev(f.t, id)) { await new Promise(r => setTimeout(r, 300)); await sync() }
+    }
+  } finally { tbusy = false }
 }
 function tornHtml(k, l) {
   const t = me.team;
@@ -309,10 +318,9 @@ function tornHtml(k, l) {
     const on = ui.fz, X = [10.87, 40.725, 70.58], Y = [3.54, 26.372, 49.204];
     return `<div class="fz ${ui.fzl || ''}" data-key="fz"><img src="img/fz-panel.webp" alt="" draggable="false"><img class="lamp" src="img/fz-lamp.webp" alt="" draggable="false">${l.dev.map((n, i) => `<button class="sw ${on.includes(i) ? 'on' : ''}" style="left:${X[i % 3] - 5.1}%;top:${Y[i / 3 | 0]}%" data-a="fz" data-v="${i}" data-key="sw${i}" aria-pressed="${on.includes(i)}"><i></i><span>${n}</span></button>`).join('')}<button class="ms ${ui.fzm ? 'on' : ''}" data-a="fzgo" data-v="${k}" data-key="ms"><i></i><span>Важіль</span></button></div>`;
   }
-  const { o, f } = torn(t, k), W = 100 / l.n, d = ui.tr?.k === k ? ui.tr : null;
-  return `<div class="tn" data-key="tn" data-k="${k}" role="group" aria-label="Смужки рахунку">${Array.from({ length: l.n }, (_, m) => {
-    const pos = o.indexOf(m), L = JAG[m], R = JAG[m + 1], P = [...L.map((v, i) => `${8 + v * 4}% ${i * 10}%`), ...R.map((v, i) => `${92 + v * 4}% ${i * 10}%`).reverse()].join(',');
-    const drag = d && d.m === m; return `<button class="ts ${drag ? 'dr' : ''}" data-m="${m}" data-key="ts${m}" aria-label="Смужка ${pos + 1}" style="width:${W}%;left:${pos * W}%;transform:translateX(${drag ? d.dx : 0}px)"><i style="transform:rotate(${f.has(m) ? 180 : 0}deg);clip-path:polygon(${P});background-image:url(img/${l.img});background-size:${l.n / 1.19047 * 100}% 100%;background-position:${((m * W - W * .095238) / (100 - W * 1.190476) * 100).toFixed(3)}% 0"></i></button>` }).join('')}</div>`;
+  const { o, r, ok } = torn(t, k), d = ui.tr?.k === k ? ui.tr : null;
+  const pcs = Array.from({ length: 20 }, (_, m) => { const p = o.indexOf(m), g = d && d.m === m; return `<button class="ts ${g ? 'dr' : ''}" data-m="${m}" data-key="ts${m}" aria-label="Клаптик, місце ${p + 1}" style="left:${p % 4 * 25}%;top:${(p / 4 | 0) * 20}%;transform:${g ? `translate(${d.dx}px,${d.dy}px) scale(1.1)` : 'none'}"><i style="background-position:${m % 4 / 3 * 100}% ${(m / 4 | 0) / 4 * 100}%;transform:rotate(${r[m] * 90}deg)"></i></button>` }).join('');
+  return `<button class="btn" data-a="tbl">Скласти рахунок</button>${ui.tbl ? `<div class="tbl" data-key="tbl" role="dialog" aria-label="Порваний рахунок"><header><h2>Порваний рахунок</h2><button data-a="tbl" class="back">До замків</button></header><div class="tn ${ok ? 'ok' : ''}" data-key="tn" data-k="${k}">${pcs}<img src="img/${l.img}" alt="" draggable="false"></div><p>${ok ? 'Склали!' : 'Тягніть клаптик на інше місце: вони поміняються. Торкніться, щоб повернути.'}</p></div>` : ''}`;
 }
 function game(k, l) {
   if (l.kind === 'torn') return tornHtml(k, l);
@@ -485,12 +493,13 @@ const A = {
   async callat(v) { document.querySelector('dialog')?.remove(); if (!calls(me.team).length) await act('call:' + Math.round(now()), { at: v }) },
   async going(v) { const [t, id] = v.split(':'); await act('done:' + id, 1, +t) },
   pz(v) { const [k, i] = v.split(':'), a = ui.pz[k]; if (ui.pick == null) { ui.pick = +i; return } if (ui.pick !== +i) { [a[ui.pick], a[+i]] = [a[+i], a[ui.pick]]; if (a.every((n, j) => n === j)) act('lock:' + k, 1) } ui.pick = null },
+  tbl() { ui.tbl = !ui.tbl; ui.tr = null },
   fz(v) { if (ui.fzm) return; const i = +v; ui.fz = ui.fz.includes(i) ? ui.fz.filter(x => x !== i) : [...ui.fz, i]; clack(1) },
   async fzgo(k) {
     if (ui.fzm) return; if (!ui.fz.length) return toast('Спершу ввімкніть хоча б один прилад.'); if (ui.cool > Date.now()) return toast(`Щиток ще гарячий. Зачекайте ${Math.ceil((ui.cool - Date.now()) / 1000)} с.`);
     const a = C.locks[k].a, ok = a.length === ui.fz.length && a.every(x => ui.fz.includes(x)), wait = ms => new Promise(r => setTimeout(r, ms)); ui.fzm = 1; clack(.55); draw(); await wait(ok ? 330 : 900);
     if (!ok) { ui.fzm = 0; ui.cool = Date.now() + 10000; clack(.55); draw(); return toast('Лампа світить собі далі. Отже, того вечора було ввімкнено не це.') }
-    ui.fzl = 'die'; draw(); try { navigator.vibrate?.([60, 90, 40, 160, 220]) } catch {} await wait(1500); await act('fz:' + k, 1); ui.fzm = 0; ui.fzl = ''; draw();
+    ui.fzl = 'die'; draw(); try { navigator.vibrate?.([60, 90, 40, 160, 220]) } catch {} await wait(1500); await act('fz:' + k, 1); ui.fzm = 0; ui.fzl = ''; if (!lit(me.team, k)) ui.tbl = 1; draw();
   },
   zm(v) { const [k, d] = v.split(':'), w = document.querySelector(`[data-z="${k}"]`), q = w.getBoundingClientRect(); setZoom(w, ui.zm[k] * (d > 0 ? 1.6 : 1 / 1.6), q.width / 2, q.height / 2) },
   spot(k, b, e) { const l = C.locks[k], q = b.getBoundingClientRect(), x = (e.clientX - q.left) / q.width, y = (e.clientY - q.top) / q.height, f = foundSp(me.team, k); if (l.zoom && covered(me.team, k)) return; if (l.zoom && ui.zm[k] < 3.4) return toast('Здалеку не розгледіти. Спершу наблизьте це місце.'); if (ui.cool > Date.now()) return toast('Не поспішайте. Придивіться ще раз.');
@@ -508,7 +517,7 @@ const A = {
   bye() { document.querySelector('dialog')?.remove(); hush(); A.new(); view = 'host'; scrollTo(0, 0) },
   async said() { ui.said = S.step; const id = step().id; if (id === 'bells') { hush(); try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch {} tune = play('bells.mp3') } if (id === 'film') { if (!snd) loud(); draw(); const v = document.getElementById('film'); if (v) { v.muted = false; v.play().catch(() => {}) } } else if (['blitz', 'bq', 'bells'].includes(id)) await go(S.step) },
   async solonext() { if (S.step === 0 && (me.team == null || !members(me.team)[PID])) return toast('Спершу оберіть команду й роль.'); if (step().id === 'version' && !ver(me.team)) return toast('Спершу надішліть відповідь.'); if (step().id === 'vote' && !ev(me.team, 'vote') && !wrongAll()) return toast('Спершу віддайте голос: від нього залежить кінцівка.'); if (early()) return sure('solo'); return soloGo() },
-  new() { mem.g = null; mem.ev = []; LS.set('demo', null); ui.sheet = null; ui.solo = false; ui.poly = null; ui.wh = {}; ui.open = ui.who = ui.pin = ui.pick = null; ui.pz = {}; ui.sp = {}; mySp.clear(); hadSp = null; for (const k of LOCKS) delete ui['done' + k]; ui.fz = []; ui.fzm = 0; ui.fzl = ''; ui.po = []; ui.tr = null; ui.miss = 0; ui.bs = []; ui.tab = 'docs'; LS.set('host', null); hostKey = null; document.querySelector('dialog')?.remove(); setCode(null); me.team = null; ui.ver = {}; ui.qa = {} }, newask() { dlg('<h2>Почати нову гру?</h2><p style="margin:12px 0 18px">Поточна гра зникне з цього пульта, а гравцям знадобиться новий код.</p><button class="btn" data-a="new">Так, нова гра</button>') },
+  new() { mem.g = null; mem.ev = []; LS.set('demo', null); ui.sheet = null; ui.solo = false; ui.poly = null; ui.wh = {}; ui.open = ui.who = ui.pin = ui.pick = null; ui.pz = {}; ui.sp = {}; mySp.clear(); hadSp = null; for (const k of LOCKS) delete ui['done' + k]; ui.fz = []; ui.fzm = 0; ui.fzl = ''; ui.po = []; ui.tr = null; ui.tbl = 0; ui.miss = 0; ui.bs = []; ui.tab = 'docs'; LS.set('host', null); hostKey = null; document.querySelector('dialog')?.remove(); setCode(null); me.team = null; ui.ver = {}; ui.qa = {} }, newask() { dlg('<h2>Почати нову гру?</h2><p style="margin:12px 0 18px">Поточна гра зникне з цього пульта, а гравцям знадобиться новий код.</p><button class="btn" data-a="new">Так, нова гра</button>') },
   step(v) { return v === '1' && early() ? sure('step') : go(S.step + +v) }, stay() { document.querySelector('dialog')?.remove() },
   finish(v) { document.querySelector('dialog')?.remove(); return v === 'solo' ? soloGo() : go(S.step + 1) },
   backact() { return go(idx('act3')).then(() => { ui.said = S.step; A.view('phone') }) }, steps() { dlg(`<h2 style="margin-bottom:12px">Перейти до етапу</h2><div class="steps">${C.steps.map((s, i) => `<button data-a="jump" data-v="${i}" class="${i === S.step ? 'on' : ''}">${s.n}</button>`).join('')}</div>`) }, jump(v) { document.querySelector('dialog')?.remove(); return go(+v) }, close() { document.querySelector('dialog')?.remove() },
@@ -543,11 +552,24 @@ for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e =
 function setZoom(w, z, x, y) { const k = w.dataset.z, o = ui.zm[k], n = Math.max(1, Math.min(12, z)), s = w.firstElementChild; if (n === o) return; const X = (w.scrollLeft + x) * n / o - x, Y = (w.scrollTop + y) * n / o - y; ui.zm[k] = n; s.style.width = n * 100 + '%'; w.scrollLeft = X; w.scrollTop = Y }
 let pinch = null, pinched = 0;
 const two = (e, w) => { const [a, b] = e.touches, q = w.getBoundingClientRect(); return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left, y: (a.clientY + b.clientY) / 2 - q.top } };
-// смужки рахунку: тягнути – переставити, торкнутися – перевернути
-document.addEventListener('pointerdown', e => { const b = e.target.closest?.('.ts'); if (!b || ui.tr) return; const w = b.parentNode, k = w.dataset.k, m = +b.dataset.m; ui.tr = { k, m, id: e.pointerId, x: e.clientX, dx: 0, w: w.offsetWidth / C.locks[k].n, at: torn(me.team, k).o.indexOf(m) }; draw() });
-document.addEventListener('pointermove', e => { const d = ui.tr; if (!d || e.pointerId !== d.id) return; d.dx = Math.round(e.clientX - d.x); if (Math.abs(d.dx) > 7) d.mv = 1; draw() });
-document.addEventListener('pointerup', e => { const d = ui.tr; if (!d || e.pointerId !== d.id) return; ui.tr = null; const to = Math.max(0, Math.min(C.locks[d.k].n - 1, d.at + Math.round(d.dx / d.w))); if (!d.mv) tornMove(d.k, [d.m]); else if (to !== d.at) tornMove(d.k, [d.m, to]); else draw() });
-document.addEventListener('pointercancel', e => { if (ui.tr?.id === e.pointerId) { ui.tr = null; draw() } });
+// клаптики рахунку: тягнути – поміняти місцями, торкнутися – повернути
+const tslot = (d, e) => { const q = d.box.getBoundingClientRect(), x = Math.floor((d.cx + e.clientX - d.x - q.left) / q.width * 4), y = Math.floor((d.cy + e.clientY - d.y - q.top) / q.height * 5); return x < 0 || y < 0 || x > 3 || y > 4 ? -1 : y * 4 + x };
+const tmark = p => { for (const b of document.querySelectorAll('.ts.tg')) b.classList.remove('tg'); if (p >= 0 && ui.tr) { const { o } = torn(me.team, ui.tr.k); if (o[p] !== ui.tr.m) document.querySelector(`.ts[data-m="${o[p]}"]`)?.classList.add('tg') } };
+document.addEventListener('pointerdown', e => {
+  const box = e.target.closest?.('.tn'); if (!box || (ui.tr && !e.isPrimary)) return; const k = box.dataset.k, T = torn(me.team, k), q = box.getBoundingClientRect(); if (T.ok) return; e.preventDefault();
+  // беремо клаптик за місцем під пальцем, навіть якщо попередній ще летить
+  const X = Math.max(0, Math.min(3, Math.floor((e.clientX - q.left) / q.width * 4))), Y = Math.max(0, Math.min(4, Math.floor((e.clientY - q.top) / q.height * 5))), m = T.o[Y * 4 + X], b = box.querySelector(`.ts[data-m="${m}"]`); if (ui.tr) { ui.tr.b.classList.remove('dr'); ui.tr.b.style.transform = 'none' } try { box.setPointerCapture(e.pointerId) } catch {}
+  ui.tr = { k, b, box, m, id: e.pointerId, x: e.clientX, y: e.clientY, cx: q.left + q.width * (X + .5) / 4, cy: q.top + q.height * (Y + .5) / 5, dx: 0, dy: 0, p: -1 }; b.classList.add('dr'); b.style.transform = 'translate(0px,0px) scale(1.1)';
+});
+document.addEventListener('pointermove', e => {
+  const d = ui.tr; if (!d || e.pointerId !== d.id) return; d.dx = Math.round(e.clientX - d.x); d.dy = Math.round(e.clientY - d.y); if (Math.hypot(d.dx, d.dy) > 12) d.mv = 1;
+  if (d.mv) { d.b.style.transform = `translate(${d.dx}px,${d.dy}px) scale(1.1)`; const p = tslot(d, e); if (p !== d.p) { d.p = p; tmark(p) } }
+});
+function tdrop(e) {
+  const d = ui.tr; if (!d || e.pointerId !== d.id) return; const p = d.mv ? tslot(d, e) : -1; tmark(-1); ui.tr = null; d.b.classList.remove('dr'); d.b.style.transform = 'none'; html = ''; try { navigator.vibrate?.(8) } catch {}
+  if (!d.mv && e.type === 'pointerup') tornMove(d.k, [d.m]); else if (p >= 0 && torn(me.team, d.k).o[p] !== d.m) tornMove(d.k, [d.m, p]); else draw();
+}
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(n, tdrop);
 document.addEventListener('touchstart', e => { const w = e.touches.length === 2 && e.target.closest?.('.zspan'); if (w) { const p = two(e, w); pinch = { w, d: p.d, z: ui.zm[w.dataset.z], x: p.x, y: p.y }; e.preventDefault() } }, { passive: false });
 document.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const p = two(e, pinch.w); pinch.w.scrollLeft -= p.x - pinch.x; pinch.w.scrollTop -= p.y - pinch.y; pinch.x = p.x; pinch.y = p.y; setZoom(pinch.w, pinch.z * p.d / pinch.d, p.x, p.y) }, { passive: false });
 for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (pinch && e.touches.length < 2) { pinch = null; pinched = Date.now() } });
