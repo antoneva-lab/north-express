@@ -107,7 +107,7 @@ const soloNav = () => { if (!ui.solo || !S) return ''; const b = backTo(); if (b
 function draw() {
   if (S && seenStep !== S.step) { const first = seenStep < 0; seenStep = S.step; onStep(first) }
   put((view === 'host' ? drawHost : view === 'screen' ? drawScreen : drawPhone)() + (DEMO && ui.solo && S && S.step && ui.said !== S.step ? `<div class="msg say1" role="status"><p><b>Ведучий</b><br>${cur().say}</p><button class="btn b" data-a="said">${step().id === 'film' ? 'Дивитися фільм' : 'Зрозуміло'}</button></div>` : '') + (DEMO && ui.solo ? `<nav class="demo">${ui.solo ? `<button data-a="exit">Вийти</button>` : ''}${[['host', 'Пульт'], ['screen', 'Екран'], ['phone', 'Телефон']].filter(x => !ui.solo || x[0] !== 'host' && !slim()).map(([k, n]) => `<button data-a="view" data-v="${k}" class="${view === k ? 'on' : ''}">${n}</button>`).join('')}${soloNav()}</nav>` : ''));
-  document.body.classList.toggle('isdemo', DEMO); document.documentElement.style.setProperty('--nav', (document.querySelector('.demo')?.offsetHeight || 0) + 'px'); tick(); gains(); spotSync(); keepDemo();
+  document.body.classList.toggle('isdemo', DEMO); document.documentElement.classList.toggle('fixed', !!document.querySelector('.tbl')); document.documentElement.style.setProperty('--nav', (document.querySelector('.demo')?.offsetHeight || 0) + 'px'); tick(); gains(); spotSync(); keepDemo();
 }
 let wasOut = null, bellWas = '', wasFree = false;
 setInterval(() => { for (const e of document.querySelectorAll('[data-cov]')) { const n = covered(me.team, e.dataset.cov); if (n) e.textContent = n; else draw() } }, 500);
@@ -570,6 +570,7 @@ function tdrop(e) {
   if (!d.mv && e.type === 'pointerup') tornMove(d.k, [d.m]); else if (p >= 0 && torn(me.team, d.k).o[p] !== d.m) tornMove(d.k, [d.m, p]); else draw();
 }
 for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) document.addEventListener(n, tdrop);
+document.addEventListener('touchmove', e => { if (e.cancelable && e.target.closest?.('.tbl')) e.preventDefault() }, { passive: false });   // стіл із клаптиками стоїть нерухомо
 document.addEventListener('touchstart', e => { const w = e.touches.length === 2 && e.target.closest?.('.zspan'); if (w) { const p = two(e, w); pinch = { w, d: p.d, z: ui.zm[w.dataset.z], x: p.x, y: p.y }; e.preventDefault() } }, { passive: false });
 document.addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const p = two(e, pinch.w); pinch.w.scrollLeft -= p.x - pinch.x; pinch.w.scrollTop -= p.y - pinch.y; pinch.x = p.x; pinch.y = p.y; setZoom(pinch.w, pinch.z * p.d / pinch.d, p.x, p.y) }, { passive: false });
 for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, e => { if (pinch && e.touches.length < 2) { pinch = null; pinched = Date.now() } });
