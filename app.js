@@ -116,7 +116,7 @@ function tick() {
   const out = l === 0; if (out !== wasOut) { const w = wasOut; wasOut = out; if (w !== null && out && view === 'screen') ding(2); if (w !== null) draw() }
 }
 function onStep(first) {
-  ui.open = ui.sheet = null; if (step().id !== 'bells') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
+  ui.open = ui.sheet = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
   if (view === 'screen' && !first && step().id !== 'film') ding(1);
 }
 let ticker = '';
@@ -217,7 +217,7 @@ function phoneBody(t, s) {
   return (backBar() ? '' : top) + (ui.open ? '' : kittenCard(t)) + tabs + backBar() + `<div class="pad">${ui.tab === 'docs' ? tabDocs(t) : ui.tab === 'locks' ? tabLocks(t) : ui.tab === 'board' ? tabBoard(t) : tabWho(t, s)}</div>` + (ui.poly ? polyHtml() : '');
 }
 function tabDocs(t) {
-  const l = docsOf(t); if (ui.open && l.includes(ui.open)) { const d = C.docs[ui.open]; return `<article class="paper"><h2 style="margin-bottom:14px">${d.t}</h2>${pic(d)}<div class="doc">${dh(d)}</div></article>` }
+  const l = docsOf(t); if (ui.open && l.includes(ui.open)) { const d = C.docs[ui.open]; return `<article class="paper"><h2 style="margin-bottom:14px">${d.t}</h2>${pic(d)}<div class="doc">${dh(d)}</div></article>${/^act[23]$/.test(step().id) && (S.virt || []).length < C.order.length ? `<button class="btn b" style="margin-top:18px" data-a="present" data-v="${ui.open}">Показати пасажирові</button>` : ''}` }
   const seen = LS.get('seen' + code) || [];
   return `<div class="tiles">${l.slice().reverse().map(k => { const d = C.docs[k]; return `<button class="tile" data-a="doc" data-v="${k}" data-key="${k}">${d.img ? fig(d.img) : mini(k)}<b>${d.t}</b><small>${d.print ? 'Конверт ' + d.print : ev(t, 'lock:' + d.lock) ? 'Відімкнули ви' : 'Лише в телефоні'}</small>${seen.includes(k) ? '' : '<i class="tag">Нове</i>'}</button>` }).join('')}</div>${past('act3') ? '' : '<p class="mu" style="padding-top:22px">Догана, технічна картка торта й рецепт лежать у другому конверті. Вони з\'являться тут на етапі 3.</p>'}`;
 }
@@ -237,7 +237,7 @@ function tabWho(t, s) {
   const live = can && !virt;
   return `${s.id === 'act2' && cur ? '<button class="back" data-a="who" data-v="">Подивитися на інших пасажирів</button>' : ''}${can ? `<div class="hd">${por(k)}<div><h2>${p.name}</h2><p class="mu">${p.job}, ${p.place}</p></div></div>${live ? '<p style="margin-bottom:18px">Розмовляйте з пасажиром уголос. Телефон тут за нотатник: підказує, про що спитати, і перевіряє слова.</p>' : ''}` : `<div style="margin:8px 0 24px">${por(k)}</div><h1>${p.name}</h1><p class="mu" style="margin:6px 0 18px">${p.job}, ${p.place}</p>`}<div class="chips" style="margin-bottom:22px"><button class="chip ${m === 'sus' ? 'on' : ''}" data-a="mark" data-v="sus">Підозрюємо</button><button class="chip ${m === 'ok' ? 'on' : ''}" data-a="mark" data-v="ok">Не брав</button></div>
   <h3>${live ? 'Що він каже'.replace('він', k === 'solomia' || k === 'stefa' ? 'вона' : 'він') : 'Свідчення'}</h3><p class="mu" style="margin:4px 0 8px">${can ? polyNote(t) : 'Поліграф запрацює під час допиту.'}</p>${poly}
-  ${can && virt ? virtual(t, k, p) : can ? `<h3 style="margin:24px 0 6px">Про що спитати</h3>${p.qa.map(q => `<p style="padding:8px 0">${q[0]}</p>`).join('')}<p class="mu" style="padding-top:8px">Відповіді почуєте від самого пасажира. Якщо докази кажуть інше, покажіть йому папір або телефон.</p>` : ''}
+  ${can && virt ? virtual(t, k, p) : can ? `<h3 style="margin:24px 0 6px">Про що спитати</h3>${p.qa.map(q => `<p style="padding:8px 0">${q[0]}</p>`).join('')}<p class="mu" style="padding-top:8px">Відповіді почуєте від самого пасажира.</p><h3 style="margin:26px 0 6px">Показати доказ</h3><p class="mu" style="margin-bottom:12px">Пасажир повірить лише тому, що побачить. Торкніться доказу, поверніть телефон до пасажира й покажіть пальцем на потрібне місце. Або дайте папір із конверта.</p><div class="chips">${docsOf(t).map(d => `<button class="chip" data-a="present" data-v="${d}">${C.docs[d].t}</button>`).join('')}</div>` : ''}
   ${vis ? `<h3 style="margin:24px 0 6px">Нотатки з допиту</h3><ul class="todo">${p.proto.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}`;
 }
 function virtual(t, k, p) {
@@ -448,6 +448,7 @@ const A = {
   bell(v) { play('b' + v + '.mp3'); if (ui.bs.length < C.bells.length) ui.bs.push(+v) }, bellclr() { ui.bs = [] }, bellsend() { act('bells', { s: [...ui.bs] }) },
   vote(v) { act('vote', { o: v }) },
   pin(v) { ui.sheet = ['doc', v] }, link(v) { ui.sheet = ['who', v] }, sheet() { ui.sheet = null }, nop() {},
+  present(v) { document.querySelector('.prs')?.remove(); const d = C.docs[v], l = document.createElement('div'); l.className = 'prs'; l.innerHTML = `<header><p>Доказ показує команда</p><h2></h2></header><div class="prb"><article class="paper"><h2>${d.t}</h2>${pic(d)}<div class="doc">${dh(d)}</div></article></div><button class="btn ar" data-a="unpresent">Назад</button>`; l.querySelector('h2').textContent = S.teams[me.team]; document.body.append(l) }, unpresent() { document.querySelector('.prs')?.remove() },
   zoom(v) { document.querySelector('.lb')?.remove(); const l = document.createElement('div'); l.className = 'lb'; l.innerHTML = `<div class="lbs"><img src="img/${v}" alt=""></div><p>Торкніться, щоб наблизити. Гортайте пальцем.</p><button class="btn b ar">Назад</button>`; document.body.append(l); const s = l.firstChild, i = s.firstChild;
     i.onclick = e => { const r = i.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; const big = l.classList.toggle('big'); if (big) { const n = i.getBoundingClientRect(); s.scrollLeft = x * n.width - s.clientWidth / 2; s.scrollTop = y * n.height - s.clientHeight / 2 } }; l.lastChild.onclick = () => l.remove() },
   thread(v) { const [d, p] = v.split(':'), on = links(me.team).some(x => x[0] === d && x[1] === p); return act(`ln:${v}:${Date.now()}`, on ? 0 : 1) },
