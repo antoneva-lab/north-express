@@ -52,7 +52,7 @@ function score(t, final) {
   for (const id of LOCKS) { const r = rank(id, t); if (r >= 0) n += 10 + ([5, 3, 1][r] || 0) }
   n -= 5 * evs(t, 'hint:').length;
   C.blitz.forEach((b, i) => { const e = ev(t, 'bq:' + i); if (e && e[3]?.o === b.a && !bqLive(i)) n += 5 });
-  n += bellPts(t);
+  n += bellPts(t); { const r = mRank(t); if (r >= 0) n += 10 + ([5, 3, 1][r] || 0) }
   if (ev(t, 'kitten')?.[3]?.o === 'tell') n += 10;
   if (ev(t, 'swap')?.[3]?.o === 'no') n += 5;
   for (const e of evs(t, 'adj:')) n += +e[3] || 0;
@@ -60,6 +60,7 @@ function score(t, final) {
 }
 const ver = t => ev(t, 'ver')?.[3], vScore = t => { const v = ver(t); return v ? C.version.reduce((s, q) => s + ([].concat(q.a).includes(v[q.k]) ? q.p : 0), 0) : 0 };
 const solved = t => ver(t)?.who === 'stefa';
+const mRank = t => EV.filter(e => e[2] === 'morse').findIndex(e => e[1] === t);
 const standing = final => S.teams.map((n, t) => ({ n, t, s: score(t, final), at: ev(t, 'ver')?.[4] || Infinity })).sort((a, b) => b.s - a.s || a.at - b.at);
 const charges = t => 3 + (ev(t, 'swap')?.[3]?.o === 'yes' ? 1 : 0) - evs(t, 'poly:').length;
 const polyNote = t => { const n = charges(t); return n > 0 ? `Поліграф старенький. На всю гру лишилося перевірок: ${n}.` : ev(t, 'swap')?.[3]?.o === 'yes' ? 'Поліграф не витримав і зламався остаточно.' : past('swap') ? 'Поліграф не витримав і зламався.' : 'Поліграф не витримав і зламався. Може, хтось зуміє його полагодити?' };
@@ -112,7 +113,7 @@ function tick() {
   const out = l === 0; if (out !== wasOut) { const w = wasOut; wasOut = out; if (w !== null && out && view === 'screen') ding(2); if (w !== null) draw() }
 }
 function onStep(first) {
-  ui.open = ui.sheet = null; ui.tbl = 0; ui.tr = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
+  ui.open = ui.sheet = null; ui.tbl = 0; ui.tr = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells' && step().id !== 'morse') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
   if (view === 'screen' && !first && step().id !== 'film') ding(1);
 }
 let ticker = '';
@@ -194,6 +195,7 @@ function phoneBody(t, s) {
     if (e) return watch(e[3].o === 'yes' ? 'Обмін відбувся' : 'Ви відмовилися', e[3].o === 'yes' ? `На екрані видно: ви підозрюєте, що це ${C.people[e[3].who].name}. Поліграф полагоджено: маєте ще одну перевірку.` : 'Ви отримали 5 балів.');
     return `<div class="pad st"><h1>${C.swap.t}</h1><p>${C.swap.q}</p><div class="two">${C.order.map(k => `<button class="opt" data-a="swap" data-v="${k}">${C.people[k].short}</button>`).join('')}</div><button class="opt" data-a="swap" data-v="no"><b>${C.swap.no}</b><small>${C.swap.noN}</small></button></div>` }
   if (s.id === 'bells') return bellsPhone(t);
+  if (s.id === 'morse') return morsePhone(t);
   if (s.id === 'version') return versionForm(t);
   if (s.id === 'f') { const v = ver(t), q = { 2: 'who', 3: 'where', 4: 'why' }[s.i], z = q && C.version.find(x => x.k === q); let r = '';
     if (z) r = v ? [].concat(z.a).includes(v[q]) ? 'Ваша команда відповіла правильно!' : 'Ваша відповідь була інша.' : 'Ваша команда не встигла відповісти.';
@@ -331,21 +333,40 @@ function bellLoad() { loud(); return bufs ||= Promise.all([0, 1, 2, 3, 4, 5].map
 function ring(i, at = 0) { if (!snd || !Array.isArray(bufs)) return; const s = snd.createBufferSource(); s.buffer = bufs[i]; s.connect(snd.destination); s.start(snd.currentTime + at); tuneOn.push(s); if (tuneOn.length > 60) tuneOn.shift() }
 function hush() { for (const s of tuneOn) try { s.stop() } catch {} tuneOn = []; tuneKey = '' }
 function bellTune() { if (view !== 'screen' || !snd || !S?.t0) return; if (!Array.isArray(bufs)) { bellLoad(); return } if (DEMO && ui.solo && ui.said !== S.step) return; const k = code + ':' + S.t0; if (k === tuneKey) return; hush(); tuneKey = k; const e = bellAt(); for (const o of [BT, BT + BR]) C.bellT.forEach((t, i) => { const d = o + t - e; if (d > -40) ring(C.bells[i], Math.max(0, d) / 1000) }) }
-setInterval(() => { if (!S || step().id !== 'bells') return; bellTune(); const [st, on] = bellNow(); if (st === bellWas) return; const was = bellWas; bellWas = st; if (st === 'end' && DEMO && ui.solo && view === 'screen' && !ev(me.team, 'bells')) return A.view('phone'); const row = document.querySelector('.sc .bls'); if (row && /^o/.test(st) && /^o|^wait/.test(was)) [...row.children].forEach((b, i) => b.classList.toggle('on', i === on)); else draw() }, 40);
+setInterval(() => { if (!S || step().id !== 'bells') return; bellTune(); const [st, on] = bellNow(); if (st === bellWas) return; const was = bellWas; bellWas = st; if (st === 'end' && DEMO && ui.solo && view === 'screen' && !ev(me.team, 'bells')) return A.view('phone'); const row = document.querySelector('.sc .bls'); if (row && /^o/.test(st) && /^o|^wait/.test(was)) [...row.children].forEach((b, i) => { b.classList.toggle('on', i === on); if (i === on) swing(b) }); else draw() }, 40);
 setInterval(() => { if (S && view === 'phone' && step().id === 'bells' && !DEMO && !document.hidden && !bellsDone()) sync() }, 650);
 // спільна мелодія команди: удар на одному телефоні чути на всіх
 let bq = Promise.resolve(), bn = 0;
 function bellSeq(t) { const s = [], done = new Set(), go = v => { if (v.n != null) { if (s.length < C.bells.length) s.push(v.n) } else if (v.u) s.pop(); else if (v.c) s.length = 0 }; for (const e of evs(t, 'bl:')) { done.add(e[2]); go(e[3]) } for (const p of ui.bp) if (p.t === t && !done.has(p.id)) go(p.v); return s }
 function bellMove(v) { const t = me.team; if (evs(t, 'bl:').length > 140) return toast('Забагато спроб. Надсилайте те, що є.'); const p = { t, v, id: `bl:${PID}-${Math.round(now())}-${bn++}` }; ui.bp.push(p); bq = bq.then(async () => { if (!await act(p.id, v, t) && !ev(t, p.id)) ui.bp = ui.bp.filter(x => x !== p) }) }
 const ours = s => s.forEach((n, i) => { ring(n, C.bellT[i] / 1000); setTimeout(() => flashBell(n), C.bellT[i]) });
-function flashBell(n) { const b = document.querySelector(`.bls button[data-i="${n}"]`); if (!b) return; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit') }
-const bellRow = (on, tag, a = '') => `<div class="bls">${[0, 1, 2, 3, 4, 5].map(i => `<${tag} class="b${i} ${on === i ? 'on' : ''}" data-i="${i}" ${a ? `data-a="${a}" data-v="${i}" aria-label="Дзвін ${i + 1}"` : ''}><img src="img/one-bell.webp" alt="" draggable="false"><b>${i + 1}</b></${tag}>`).join('')}</div>`;
+const swing = b => { const m = b.querySelector('.bl'), k = 1 + (b.dataset.i ^ 1) % 2 * .15, s = Math.random() < .5 ? 1 : -1, reduce = matchMedia('(prefers-reduced-motion:reduce)').matches; m.getAnimations().forEach(x => x.cancel()); if (!reduce) m.animate([0, 13, -10, 7.5, -5, 3, -1.5, 0].map((r, i) => ({ transform: `rotate(${r * s}deg)`, offset: [0, .09, .27, .45, .62, .78, .9, 1][i], easing: 'ease-in-out' })), { duration: 2100 * k }) };
+function flashBell(n) { const b = document.querySelector(`.bls button[data-i="${n}"]`); if (!b) return; swing(b); b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit') }
+const BW = [[282, 360], [252, 338], [226, 312], [196, 278], [178, 254], [152, 226]];   // справжні розміри дзвонів на балці
+const bellRow = (on, tag, a = '') => `<div class="bls">${[0, 1, 2, 3, 4, 5].map(i => `<${tag} class="${on === i ? 'on' : ''}" data-i="${i}" style="--w:${BW[i][0]};--h:${BW[i][1]}" ${a ? `data-a="${a}" data-v="${i}" aria-label="Дзвін ${i + 1}"` : ''}><img class="bl" src="img/bell${i}.webp" alt="" draggable="false"><img class="hk" src="img/hook.webp" alt="" draggable="false"><b>${i + 1}</b></${tag}>`).join('')}</div>`;
 function bellsPhone(t) {
   const e = ev(t, 'bells'), st = bellNow()[0], n = C.bells.length;
   if (bellsDone()) return watch(e ? `Вгадано ударів: ${bellHits(t)} з ${n}` : 'Час вийшов', e ? `За кожен по балу, разом ${bellHits(t)}.` : 'Ваша команда не встигла повторити мелодію.');
   if (e) return watch('Мелодію надіслано', 'Чекаємо на інші команди.');
   if (st !== 'end') return `<div class="pad st"><h1>Слухайте екран</h1><p>Мелодія з десяти ударів прозвучить двічі: перший раз дзвони світитимуться, другий – лише звук.</p><p>Потім ви складатимете її разом, кожен зі свого телефона. Домовтеся, хто запам'ятовує початок, хто середину, а хто кінець.</p>${ui.bon ? '<p class="mu">Звук увімкнено.</p>' : '<button class="btn" data-a="bellon">Увімкнути звук у телефоні</button>'}</div>`;
   const s = bellSeq(t); return `<div class="pad st bph"><h1>Повторіть мелодію</h1><p>Дзвоніть разом: кожен удар чує вся команда.</p>${bellRow(-1, 'button', 'bell')}<p class="seq">${C.bells.map((_, i) => `<i class="${s[i] != null ? 'f' : ''}">${s[i] != null ? s[i] + 1 : ''}</i>`).join('')}</p><div class="two"><button class="opt" data-a="bellu" ${s.length ? '' : 'disabled'}>Забрати останній</button><button class="opt" data-a="bellp" ${s.length ? '' : 'disabled'}>Послухати нашу</button></div><button class="btn" data-a="bellsend" ${s.length === n ? '' : 'disabled'}>${s.length === n ? ui.bsure ? 'Так, надіслати' : 'Надіслати' : `Ще ударів: ${n - s.length}`}</button><button class="back" data-a="bellclr">Почати спочатку</button></div>`;
+}
+
+/* телеграма: лампа блимає морзянкою по колу */
+const MU = 340, MSTART = 4000, MSEQ = []; let MLEN = 0;
+{ let t = 0; [...C.morse.word].forEach((c, i) => { for (const x of C.morse.abc[c]) { const d = x === '-' ? MU * 3 : MU; MSEQ.push([t, d, i]); t += d + MU } t += MU * 4 }); MLEN = t + MU * 8 }
+const morseAt = () => { const e = (step().id === 'morse' && S.t0 ? now() - S.t0 : -1) - MSTART; if (e < 0 || left() === 0) return [false, -1]; const x = e % MLEN, h = MSEQ.findLast(m => x >= m[0]); return [x < h[0] + h[1], x > MSEQ.at(-1)[0] + MU * 5 ? -1 : (MSEQ.find(m => x < m[0] + m[1] + MU * 1.5) || h)[2]] };
+let mWas = '', mKey = '';
+function morseTune() {
+  if (!snd || !S?.t0 || !(view === 'screen' || (DEMO && ui.solo && view === 'phone'))) return; const e = now() - S.t0 - MSTART, n = Math.max(0, Math.floor((e + 1500) / MLEN)), k = code + ':' + S.t0 + ':' + n; if (k === mKey || left() === 0) return; if (!mKey.startsWith(code + ':' + S.t0)) hush(); mKey = k;
+  for (const [t, d] of MSEQ) { const at = (n * MLEN + t - e) / 1000; if (at < 0) continue; const o = snd.createOscillator(), g = snd.createGain(), T = snd.currentTime + at; o.frequency.value = 640; g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(.22, T + .012); g.gain.setValueAtTime(.22, T + d / 1000 - .02); g.gain.linearRampToValueAtTime(0, T + d / 1000); o.connect(g).connect(snd.destination); o.start(T); o.stop(T + d / 1000 + .02); tuneOn.push(o) }
+}
+setInterval(() => { if (!S || step().id !== 'morse') { mKey = ''; return } morseTune(); const [on, i] = morseAt(), k = on + ':' + i; if (k === mWas) return; mWas = k; for (const l of document.querySelectorAll('.mlamp')) l.classList.toggle('on', on); for (const p of document.querySelectorAll('.mpos')) [...p.children].forEach((x, j) => x.classList.toggle('on', j === i)) }, 30);
+const mLamp = () => { const [on, i] = morseAt(); return `<div class="mlb"><span class="mlamp ${on ? 'on' : ''}"><img src="img/fz-lamp.webp" alt="Сигнальна лампа"></span><div class="mpos">${[...C.morse.word].map((_, j) => `<i class="${i === j ? 'on' : ''}">${j + 1}</i>`).join('')}</div></div>` };
+const mSign = s => [...s].map(x => `<i class="${x === '-' ? 'l' : ''}"></i>`).join('');
+function morsePhone(t) {
+  const ok = ev(t, 'morse'), end = left() === 0; if (ok || end) return watch(ok ? 'Телеграму розшифровано' : 'Час вийшов', `"${C.morse.text.replace('___', C.morse.word)}"<br><br>${ok ? 'Подумайте, кому могло знадобитися це слово.' : 'Ось що було в телеграмі. Подумайте, кому могло знадобитися це слово.'}`);
+  return `<div class="pad st"><h1>Перехоплена телеграма</h1>${DEMO && ui.solo ? mLamp() : ''}<article class="paper"><p class="mtx">${C.morse.text.replace('___', '<b>? ? ? ? ? ?</b>')}</p></article><p>Останнє слово передає лампа на екрані: короткий спалах – крапка, довгий – тире. Слово повторюється по колу. Розберіть літери між собою.</p><form class="mf" data-f="morse"><input id="in-morse" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="Розшифроване слово" placeholder="Слово з 6 літер"><button class="btn">Розшифрувати</button></form><h2>Абетка Морзе</h2><div class="mabc">${Object.entries(C.morse.abc).map(([c, s]) => `<div><b>${c}</b><span>${mSign(s)}</span></div>`).join('')}</div></div>`;
 }
 
 /* дошка слідства: доказ – нитка – пасажир */
@@ -383,12 +404,12 @@ function gains() {
     document.body.append(e); setTimeout(() => e.remove(), 3000);
   }
 }
-function why(t, d) { const e = EV.filter(x => x[1] === t && /^(lock|hint|kitten|swap|adj|ver|bells|bq)/.test(x[2])).at(-1)?.[2] || ''; if (past('podium')) return 'за остаточну відповідь'; if (e.startsWith('lock')) { const r = rank(e.slice(5), t); return r === 0 ? 'Замок відімкнено, ви перші!' : 'Замок відімкнено' } return e.startsWith('hint') ? 'за підказку' : e.startsWith('kitten') ? 'за чесне донесення' : e.startsWith('swap') ? 'за витримку' : e.startsWith('adj') ? 'від ведучого' : e.startsWith('bells') ? 'за мелодію' : 'за пильне око' }
+function why(t, d) { const e = EV.filter(x => x[1] === t && /^(lock|hint|kitten|swap|adj|ver|bells|bq|morse)/.test(x[2])).at(-1)?.[2] || ''; if (past('podium')) return 'за остаточну відповідь'; if (e.startsWith('lock')) { const r = rank(e.slice(5), t); return r === 0 ? 'Замок відімкнено, ви перші!' : 'Замок відімкнено' } return e.startsWith('hint') ? 'за підказку' : e.startsWith('kitten') ? 'за чесне донесення' : e.startsWith('swap') ? 'за витримку' : e.startsWith('adj') ? 'від ведучого' : e.startsWith('morse') ? 'Телеграму розшифровано' : e.startsWith('bells') ? 'за мелодію' : 'за пильне око' }
 
 /* виклик ведучого */
 const AT = { table: 'за своїм столом', taras: 'біля Тараса', solomia: 'біля Соломії', prof: 'біля професора', stefa: 'біля пані Стефи', roman: 'біля Романа', max: 'біля Макса' };
 const calls = t => evs(t, 'call:').filter(e => !ev(t, 'done:' + e[2].slice(5)));
-const canCall = s => !ui.solo && ['act1', 'act2', 'swap', 'act3', 'version'].includes(s.id);
+const canCall = s => !ui.solo && ['act1', 'act2', 'swap', 'act3', 'morse', 'version'].includes(s.id);
 const callBtn = t => { const c = calls(t)[0]; return `<button class="hlp" data-a="call" ${c ? 'disabled' : ''}>${c ? 'Ведучого покликано. Зачекайте, він підійде' : 'Покликати ведучого'}</button>` };
 
 /* пульт */
@@ -398,7 +419,7 @@ function drawHost() {
   if (!code || !hostKey) { const n = ui.n || 5; return `<div class="ho" style="max-width:620px"><div class="st"><h1>Нова гра</h1><p>На 20–25 гравців найкраще 4 або 5 команд. Назви можна змінити.</p><div class="chips">${[2, 3, 4, 5, 6].map(i => `<button class="chip ${i === n ? 'on' : ''}" data-a="cnt" data-v="${i}">${i} ${i < 5 ? 'команди' : 'команд'}</button>`).join('')}</div>${Array.from({ length: n }, (_, i) => `<input id="tn${i}" maxlength="22" aria-label="Команда ${i + 1}" value="${esc(ui.inp['tn' + i] ?? NAMES[i])}">`).join('')}<button class="btn" data-a="create">Створити гру</button></div></div>` }
   if (!S) return `<div class="ho st"><h1>${lost ? 'Гру вже видалено' : 'Під\'єднуємося'}</h1>${lost ? '<button class="btn" data-a="new">Створити нову</button>' : ''}</div>`;
   const s = cur(), run = S.left == null && S.end, L = left();
-  const teams = S.teams.map((n, t) => { const v = ver(t), mc = Object.keys(members(t)).length, info = [`гравців ${mc}`, `замків ${evs(t, 'lock:').length} з ${LOCKS.length}`, charges(t) > 0 ? `перевірок на поліграфі ${charges(t)}` : 'поліграф зламався']; if (s.id === 'version') info.push(v ? 'відповідь надіслано' : 'відповіді ще немає');
+  const teams = S.teams.map((n, t) => { const v = ver(t), mc = Object.keys(members(t)).length, info = [`гравців ${mc}`, `замків ${evs(t, 'lock:').length} з ${LOCKS.length}`, charges(t) > 0 ? `перевірок на поліграфі ${charges(t)}` : 'поліграф зламався']; if (s.id === 'morse') info.push(ev(t, 'morse') ? 'телеграму розшифровано' : 'ще розшифровують'); if (s.id === 'version') info.push(v ? 'відповідь надіслано' : 'відповіді ще немає');
     return `<div class="tm"><div class="top"><h3>${esc(n)}</h3><b class="d" style="font-size:2rem">${score(t, past('podium'))}</b></div><p class="mu" style="font-size:.9rem">${info.join(', ')}</p><div class="chips"><button class="chip" data-a="pts" data-v="${t}:5">+5</button><button class="chip" data-a="pts" data-v="${t}:-5">−5</button><button class="chip" data-a="help" data-v="${t}">Підказати</button></div></div>` }).join('');
   return `<div class="ho">${off > 2 ? '<div class="off">Немає зв\'язку з сервером. Перевірте інтернет.</div>' : ''}<div class="bar"><h2>Код гри ${esc(code)}</h2>${DEMO ? '' : '<a href="#screen" target="_blank">Екран для проєктора</a><button data-a="qr">Керувати з телефона</button>'}<button data-a="howto">Як вести гру</button><button data-a="steps">Усі етапи</button><button data-a="newask">Нова гра</button></div>${S.teams.map((n, t) => calls(t).map(c => `<div class="call" role="alert" data-key="${c[2]}"><p><b>${esc(n)}</b>Кличуть вас. Вони ${AT[c[3]?.at] || AT.table}.</p><button class="btn" data-a="going" data-v="${t}:${c[2].slice(5)}">Іду</button></div>`).join('')).join('')}
   <div class="grid"><div class="st" style="align-content:start;gap:22px"><div><h1>${s.n}</h1></div>${s.min || s.sec ? `<div class="acts" style="align-items:center"><span class="clock" data-clock></span><button class="chip" data-a="pause">${run ? 'Пауза' : 'Продовжити'}</button><button class="chip" data-a="add">+1 хвилина</button></div>` : ''}
@@ -441,6 +462,7 @@ function scr(s) {
     case 'act2': return sc(`<div class="st" style="gap:1.8em"><h2>Допит ${s.i + 1} з 5</h2>${bigClock()}<p>${L === 0 ? 'Час вийшов. Зачекайте на сигнал ведучого.' : 'Знайдіть на табло свою команду й підійдіть до пасажира.'}</p></div>${pairs('int', T.map(([n, t]) => [n, C.people[target(t, s.i)].short]))}`, 'cols');
     case 'bells': { const [st, on] = bellNow(), end = bellsDone(); return sc(`<h1>${end ? 'Ось як вона звучала' : st === 'end' ? 'Складіть її в телефонах' : st === 'dark' ? 'А тепер лише на слух' : 'Слухайте дзвони'}</h1>${end ? `<p class="seq big1">${C.bells.map(i => `<i>${i + 1}</i>`).join('')}</p>` : bellRow(on, 'i').replace('"bls"', st === 'dark' ? '"bls dim"' : '"bls"')}<p>${end ? T.map(([n, t]) => `${esc(n)}: ${bellHits(t)}`).join(', ') : st === 'end' ? `Надіслали ${T.filter(([, t]) => ev(t, 'bells')).length} з ${S.teams.length}. Лишилося <b data-clock></b>` : st === 'dark' ? 'Дзвони більше не світяться. Слухайте.' : 'Десять ударів. Мелодія прозвучить двічі.'}</p>`) }
     case 'swap': return sc(`<h1>Макс має пропозицію</h1><p>Назвіть підозрюваного, і Макс полагодить вам поліграф. Та ім'я побачать усі. А чи правду ви кажете, ніхто не знає.</p>${pairs('swp', T.map(([n, t]) => { const e = ev(t, 'swap')?.[3]; return [n, e ? e.o === 'yes' ? C.people[e.who].short : 'МОВЧАТЬ' : 'РАДЯТЬСЯ'] }), 46)}`, '', 'wn');
+    case 'morse': { const n = T.filter(([, t]) => ev(t, 'morse')), end = L === 0; return sc(end ? `<h1>Телеграма</h1><p class="mbig">${C.morse.text.replace('___', `<b>${C.morse.word}</b>`)}</p><p>${n.length ? 'Розшифрували: ' + esc(names(n.map(x => x[1]))) : 'Цього разу не розшифрував ніхто.'}</p>` : `<div class="mscr">${mLamp()}<div class="st"><h2>Перехоплена телеграма</h2><p>Короткий спалах – крапка, довгий – тире. Абетка у ваших телефонах.</p>${left() != null && L < 75 ? `<p>Підказка: перша літера – ${C.morse.word[0]}</p>` : ''}<p>Розшифрували ${n.length} з ${S.teams.length}. Лишилося <b data-clock></b></p></div></div>`) }
     case 'version': return sc(`<div class="st" style="gap:1.8em"><h2>Остаточна відповідь</h2>${bigClock()}<p>Хто взяв, хто допоміг, де дзвін і задля чого?</p></div>${pairs('ver', T.map(([n, t]) => [n, ver(t) ? 'ГОТОВО' : 'РАДЯТЬСЯ']))}`, 'cols');
     case 'f': return [
       () => sc(`<h1>Коли зник дзвін</h1><div class="when">${[['21:10', 'Вітрину замкнули й накрили чохлом. Дзвін на місці.'], ['21:50', 'У потязі гасне світло. Сигнальний дзвінок на дверцятах не працює.'], ['22:01', 'Світло повернулося. Чохол на місці, тож ніхто нічого не помічає.'], ['22:40', 'Провідник знімає чохол. Дзвона немає.']].map(([a, b], i) => `<div style="animation-delay:${i * .9}s">${fl('w' + i, a, 5, i === 1 || i === 2 ? 'y' : '')}<span>${b}</span></div>`).join('')}</div><p>Дзвінок не пролунав жодного разу. Отже, дзвін забрали в ці 11 хвилин темряви.</p>`),
@@ -463,6 +485,8 @@ document.addEventListener('submit', async e => {
   if (f.f === 'lock') { const id = 'in-' + f.k, v = WH[f.k] ? wheelVal(f.k) : ui.inp[id] || ''; if (!v.trim()) return; const el = document.getElementById(WH[f.k] ? 'wh-' + f.k : id);
     if (ui.cool > Date.now()) return toast(`Замок заклинило. Ще ${Math.ceil((ui.cool - Date.now()) / 1000)} с.`);
     if (lockOk(f.k, v)) { delete ui.inp[id]; el.blur(); if (await act('lock:' + f.k, 1)) toast('Відімкнено!') } else { ui.cool = Date.now() + 8000; el.classList.remove('bad'); void el.offsetWidth; el.classList.add('bad'); toast('Не підходить. Порадьтеся ще раз.') } }
+  if (f.f === 'morse') { const el = document.getElementById('in-morse'), v = norm(ui.inp['in-morse'] || ''); if (!v) return; if (ui.cool > Date.now()) return toast(`Телеграф перегрівся. Ще ${Math.ceil((ui.cool - Date.now()) / 1000)} с.`);
+    if (v === norm(C.morse.word)) { delete ui.inp['in-morse']; el.blur(); await act('morse', 1) } else { ui.cool = Date.now() + 12000; toast('Не те слово. Звірте літери з лампою.') } }
   if (f.f === 'say') { const x = (ui.inp.hmsg || '').trim(); if (x) { ui.inp.hmsg = ''; document.getElementById('hmsg').value = ''; await host({ msg: { id: now(), to: -1, x } }); toast('Надіслано.') } }
 });
 function join(c) { LS.set('code', c); const m = LS.get('team' + c); me.team = m ?? null; setCode(c); if (DEMO) sync(); draw() }
@@ -470,7 +494,7 @@ function join(c) { LS.set('code', c); const m = LS.get('team' + c); me.team = m 
 const early = () => { const id = step().id; if (id === 'act1' || id === 'act3') return left() !== 0; if (ui.solo && DEMO) return false; return id === 'version' ? S.teams.some((_, t) => Object.keys(members(t)).length && !ver(t)) : false };
 function sure(how) {
   const id = step().id, solo = how === 'solo', n = LOCKS.filter(k => C.locks[k].act <= actNo() && !(solo && ev(me.team, 'lock:' + k))).length, time = left() ? `До кінця етапу ще ${clk()}. ` : '';
-  const x = id === 'act3' ? [solo ? 'Завершити розслідування?' : 'Завершити етап 3?', time + (solo ? `${n ? `Невідімкнених замків: ${n}. ` : ''}Далі буде остаточна відповідь: хто взяв дзвін і навіщо. Щоб розпитати іншого пасажира, лишіться й відкрийте вкладку "Пасажири".` : 'Далі команди даватимуть остаточну відповідь і вже не зможуть допитувати.'), solo ? 'Перейти до відповіді' : 'Завершити етап', solo ? 'Допитувати далі' : 'Лишитися']
+  const x = id === 'act3' ? [solo ? 'Завершити розслідування?' : 'Завершити етап 3?', time + (solo ? `${n ? `Невідімкнених замків: ${n}. ` : ''}Далі будуть телеграма й остаточна відповідь: хто взяв дзвін і навіщо. Щоб розпитати іншого пасажира, лишіться й відкрийте вкладку "Пасажири".` : 'Далі буде телеграма, а потім остаточна відповідь. Допитувати команди вже не зможуть.'), solo ? 'Перейти далі' : 'Завершити етап', solo ? 'Допитувати далі' : 'Лишитися']
     : id === 'act1' ? ['Завершити етап 1?', time + (n && solo ? `Невідімкнених замків: ${n}. До них можна вернутися на етапі 3.` : 'Далі буде гра на уважність.'), 'Завершити етап', 'Лишитися']
     : ['Не всі надіслали відповідь', 'Команди без відповіді отримають 0 зі 100 балів.', 'Однаково далі', 'Зачекати'];
   dlg(`<h2>${x[0]}</h2><p style="margin:12px 0 20px">${x[1]}</p><div class="st"><button class="btn" data-a="stay">${x[3]}</button><button class="btn alt" data-a="finish" data-v="${how}">${x[2]}</button></div>`); document.querySelector('dialog .back')?.remove();
