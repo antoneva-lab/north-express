@@ -103,7 +103,7 @@ const soloNav = () => { if (!ui.solo || !S) return ''; const b = backTo(); if (b
 function draw() {
   if (S && seenStep !== S.step) { const first = seenStep < 0; seenStep = S.step; onStep(first) }
   put((view === 'host' ? drawHost : view === 'screen' ? drawScreen : drawPhone)() + (DEMO && ui.solo && S && S.step && ui.said !== S.step ? `<div class="msg say1" role="status"><p><b>Ведучий</b><br>${cur().say}</p><button class="btn b" data-a="said">${step().id === 'film' ? 'Дивитися фільм' : 'Зрозуміло'}</button></div>` : '') + (DEMO && ui.solo ? `<nav class="demo">${ui.solo ? `<button data-a="exit">Вийти</button>` : ''}${[['host', 'Пульт'], ['screen', 'Екран'], ['phone', 'Телефон']].filter(x => !ui.solo || x[0] !== 'host' && !slim()).map(([k, n]) => `<button data-a="view" data-v="${k}" class="${view === k ? 'on' : ''}">${n}</button>`).join('')}${soloNav()}</nav>` : ''));
-  document.body.classList.toggle('isdemo', DEMO); document.documentElement.classList.toggle('fixed', !!document.querySelector('.tbl')); document.documentElement.style.setProperty('--nav', (document.querySelector('.demo')?.offsetHeight || 0) + 'px'); tick(); gains(); spotSync(); keepDemo();
+  document.body.classList.toggle('isdemo', DEMO); document.documentElement.classList.toggle('fixed', !!document.querySelector('.tbl')); document.documentElement.style.setProperty('--nav', (document.querySelector('.demo')?.offsetHeight || 0) + 'px'); bri(); tick(); gains(); hostMsg(); spotSync(); keepDemo();
 }
 let wasOut = null, bellWas = '', wasFree = false;
 setInterval(() => { for (const e of document.querySelectorAll('[data-cov]')) { const n = covered(me.team, e.dataset.cov); if (n) e.textContent = n; else draw() } }, 500);
@@ -116,10 +116,19 @@ function onStep(first) {
   ui.open = ui.sheet = null; ui.tbl = 0; ui.tr = null; document.querySelector('.prs')?.remove(); if (step().id !== 'bells' && step().id !== 'morse') hush(); const s = step(); if (view === 'phone') { ui.tab = s.id === 'act2' ? 'who' : s.id === 'act1' || s.id === 'act3' ? 'docs' : ui.tab; ui.who = s.id === 'act2' && me.team != null ? target(me.team, s.i) : null; scrollTo(0, 0); if (!first) try { navigator.vibrate?.(120) } catch {} }
   if (view === 'screen' && !first && step().id !== 'film') ding(1);
 }
+// телефон відчутно кличе: вібрація, а де її немає (iPhone) – тихий дзвіночок; край екрана спалахує всюди
+let buzzed = +LS.get('bz') || 0;
+function buzz() {
+  document.querySelector('.edge')?.remove(); const g = document.createElement('div'); g.className = 'edge'; document.body.append(g); setTimeout(() => g.remove(), 2600);
+  try { if (navigator.vibrate && navigator.vibrate([240, 90, 240, 90, 380])) return } catch {}
+  if (fx?.state === 'running') for (const [f, at] of [[880, 0], [1174.7, .16], [880, .7], [1174.7, .86]]) { const o = fx.createOscillator(), v = fx.createGain(), t = fx.currentTime + at; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(.3, t + .008); v.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(v).connect(fx.destination); o.start(t); o.stop(t + .75) }
+}
+function hostMsg() { const m = S?.msg; if (view !== 'phone' || me.team == null || !m || m.id <= buzzed || (m.to !== -1 && m.to !== me.team)) return; buzzed = m.id; LS.set('bz', m.id); if (now() - m.id < 6e4 && m.id > ui.msg) buzz() }
+document.addEventListener('pointerup', () => { if (view === 'phone' && !navigator.vibrate) try { fx ||= new (window.AudioContext || webkitAudioContext)(); fx.resume() } catch {} });
 let ticker = '';
 function onEvent(e) {
   if (view === 'host' && e[2].startsWith('call:') && now() - e[4] < 60000) { ding(2); try { navigator.vibrate?.([200, 100, 200]) } catch {} document.title = 'Вас кличуть!'; setTimeout(() => document.title = C.title, 15000) }
-  if (view === 'phone' && e[1] === me.team && e[2].startsWith('done:') && now() - e[4] < 20000) toast('Ведучий уже йде до вас.');
+  if (view === 'phone' && e[1] === me.team && e[2].startsWith('done:') && now() - e[4] < 20000) (buzz(), toast('Ведучий уже йде до вас.'));
   if (view === 'phone' && e[1] === me.team && e[2].startsWith('bl:') && !e[2].startsWith(`bl:${PID}-`) && now() - e[4] < 5000) { const v = e[3]; if (v.n != null) { ring(v.n); setTimeout(() => flashBell(v.n), 30) } else if (v.p) ours(bellSeq(me.team)) }
   if (view !== 'screen' || !S) return; const [, t, k] = e, n = S.teams[t];
   if (k.startsWith('lock:') && now() - e[4] < 15000) { const id = k.slice(5), r = rank(id, t); ticker = r ? `${n}: ще один замок відімкнено` : `${n} першими відімкнули "${C.locks[id].t}"`; if (!r) ding(1) }
@@ -155,7 +164,7 @@ function drawPhone() {
   if (me.team == null || !S.teams[me.team] || !members(me.team)[PID]) return drawJoin();
   const t = me.team, s = step(), fin = past('podium');
   const head = `${off > 2 ? '<div class="off">Немає зв\'язку. Гра продовжиться, щойно він з\'явиться.</div>' : ''}<header><h3>${esc(S.teams[t])}<br><small>${esc(members(t)[PID].r)}</small></h3>${left() != null && s.id !== 'f' ? '<span class="d" data-clock></span>' : ''}<span class="d">${score(t, fin)}<small> б.</small></span><button class="q" data-a="rules" aria-label="Правила гри">?</button></header>`;
-  const m = S.msg && S.msg.id > ui.msg && (S.msg.to === -1 || S.msg.to === t) && now() - S.msg.id < 9e5 ? `<div class="msg" role="status"><p><b class="from">Начальник потяга${S.msg.to === -1 ? '' : ', лише вам'}</b>${esc(S.msg.x)}</p><button data-a="okmsg">Зрозуміло</button></div>` : '';
+  const m = S.msg && S.msg.id > ui.msg && (S.msg.to === -1 || S.msg.to === t) && now() - S.msg.id < 9e5 ? `<div class="msg hostm" role="alert"><p><b class="from">Начальник потяга${S.msg.to === -1 ? '' : ', лише вам'}</b>${esc(S.msg.x)}</p><button data-a="okmsg">Зрозуміло</button></div>` : '';
   return `<div class="ph" data-key="${[S.step, ui.tab, ui.open, ui.who]}">${head}${phoneBody(t, s)}${canCall(s) ? callBtn(t) : ''}</div>${sheetHtml(t)}${m}`;
 }
 function drawJoin() {
@@ -169,7 +178,7 @@ function kittenCard(t) {
   if (!ev(t, 'lock:l3') || ev(t, 'kitten')) return '';
   return `<section class="pad st" data-key="kit">${fig(C.kitten.img, 'Кошеня у футлярі від скрипки')}<h2>${C.kitten.t}</h2><p>${C.kitten.q}</p>${choice(C.kitten.o, 'kitten')}</section>`;
 }
-const watch = (h, p) => `<div class="pad st" style="padding-top:18vh;text-align:center"><h1>${h}</h1><p>${p}</p></div>`;
+const watch = (h, p, c = '', d = 0) => `<div class="wt"><div class="pad st ${c}" ${d ? `style="--d:${d}s"` : ''}><h1>${h}</h1><p>${p}</p></div>${fig('train.jpg')}</div>`;
 /* куди веде "назад" з кожного меню; null – ми вже на головній сторінці етапу */
 function backTo() {
   const s = step(); if (view !== 'phone' || me.team == null || !S || !['act1', 'act2', 'act3'].includes(s.id)) return null;
@@ -184,11 +193,11 @@ function backTo() {
 const backBar = () => { const u = ui.sheet; ui.sheet = null; const b = backTo(); ui.sheet = u; return b ? `<div class="bbar" data-key="bb"><button class="back ar" data-a="${b[0]}" data-v="${b[1]}">${b[2]}</button></div>` : '' };
 function phoneBody(t, s) {
   const L = left();
-  if (s.id === 'lobby') return `<div class="pad st"><h1>Ви на борту</h1><p>Потяг рушить, коли зберуться всі.</p><div>${Object.values(members(t)).map(m => `<div class="row"><span><b class="d">${esc(m.r)}</b><small>${esc((C.roles.find(r => r[0] === m.r) || [])[1])}</small></span></div>`).join('')}</div><button class="back" data-a="rerole">Змінити роль</button></div>`;
+  if (s.id === 'lobby') return `<div class="wt"><div class="pad st"><h1>Ви на борту</h1><p>Потяг рушить, коли зберуться всі.</p><div>${Object.values(members(t)).map(m => `<div class="row"><span><b class="d">${esc(m.r)}</b><small>${esc((C.roles.find(r => r[0] === m.r) || [])[1])}</small></span></div>`).join('')}</div><button class="back" data-a="rerole">Змінити роль</button></div>${fig('train.jpg')}</div>`;
   if (s.id === 'prologue') return `<div class="pad st"><h1>Дзвін зник</h1><p>Послухайте начальника потяга і придивіться до пасажирів. Кожен із них щось приховує.</p><div>${C.order.map(k => `<div class="row">${por(k, 'th')}<span><b class="d">${C.people[k].name}</b><small>${C.people[k].job}</small></span></div>`).join('')}</div></div>`;
   if (s.id === 'rules') return `<div class="pad st"><h1>Правила</h1>${rulesHtml(C.rules)}</div>`;
   if (s.id === 'film') return watch('Дивіться на екран', 'Зараз побачите, що сталося цієї ночі.');
-  if (s.id === 'blitz') return watch('Дивіться на екран', 'Запам\'ятайте все, що побачите на фото.');
+  if (s.id === 'blitz') return watch('Дивіться на екран', 'Світлина ось-ось проявиться. Запам\'ятайте кожну дрібницю.');
   if (s.id === 'bq') { const b = C.blitz[s.i], e = ev(t, 'bq:' + s.i), end = L === 0;
     return `<div class="pad st"><h2>${b.q}</h2>${b.o.map((o, i) => `<button class="opt ${end ? i === b.a ? 'ok' : e?.[3].o === i ? 'no' : '' : e?.[3].o === i ? 'on' : ''}" data-a="bq" data-v="${i}" ${e || end ? 'disabled' : ''}>${o}</button>`).join('')}<p>${end ? e ? e[3].o === b.a ? 'Правильно, 5 балів!' : 'Цього разу ні.' : 'Час вийшов.' : e ? 'Відповідь команди прийнято.' : 'Порадьтеся й торкніться один раз. Рахується перший дотик у команді.'}</p></div>` }
   if (s.id === 'swap') { const e = ev(t, 'swap');
@@ -199,8 +208,9 @@ function phoneBody(t, s) {
   if (s.id === 'version') return versionForm(t);
   if (s.id === 'f') { const v = ver(t), q = { 2: 'who', 3: 'where', 4: 'why' }[s.i], z = q && C.version.find(x => x.k === q); let r = '';
     if (z) r = v ? [].concat(z.a).includes(v[q]) ? 'Ваша команда відповіла правильно!' : 'Ваша відповідь була інша.' : 'Ваша команда не встигла відповісти.';
-    return watch(['Коли?', 'Хто не брав?', 'Хто взяв?', 'Де дзвін?', 'Навіщо?', 'Це ще не все'][s.i], r || 'Дивіться на великий екран.') }
-  if (s.id === 'podium') { const st = standing(true), i = st.findIndex(x => x.t === t), v = vScore(t); return watch(`${i + 1} місце`, `${v >= 100 ? C.titles.full : v >= 70 ? C.titles.good : v >= 30 ? C.titles.half : C.titles.low}.<br><br>За відповідь: ${v} зі 100. Разом: ${st[i].s}.`) }
+    return watch(['Коли?', 'Хто не брав?', 'Хто взяв?', 'Де дзвін?', 'Навіщо?', 'Це ще не все'][s.i], r || 'Дивіться на великий екран.', r === 'Ваша команда відповіла правильно!' ? 'won' : '') }
+  if (s.id === 'podium') { const st = standing(true), i = st.findIndex(x => x.t === t), v = vScore(t); return watch(`${i + 1} місце`, `${v >= 100 ? C.titles.full : v >= 70 ? C.titles.good : v >= 30 ? C.titles.half : C.titles.low}.<br><br>За відповідь: ${v} зі 100. Разом: ${st[i].s}.`, 'late1', st.length * 1.1 + 1.2) }
+  if (s.id === 'story') return watch(C.story.t, 'Дивіться на великий екран.');
   if (s.id === 'thought') return watch(C.thought.q, C.thought.act);
   // дії 1–3
   const w = s.id === 'act2' ? C.people[target(t, s.i)] : null;
@@ -276,6 +286,7 @@ const foundSp = (t, k) => C.locks[k].spots.map((_, i) => i).filter(i => ev(t, `s
 // тицяння навмання: кожен третій хибний дотик команди накриває картину на всіх її телефонах
 const misses = (t, k) => evs(t, `mi:${k}:`).map(e => +e[2].split(':')[2]).sort((a, b) => a - b);
 const coverTo = (t, k) => { const m = misses(t, k), n = m.length / 3 | 0; return n ? m[n * 3 - 1] + Math.min(90, 15 + 15 * n) * 1000 : 0 }, covered = (t, k) => Math.max(0, Math.ceil((coverTo(t, k) - now()) / 1000));
+const bri = () => { document.documentElement.dataset.pb = view === 'screen' ? LS.get('pb') || 0 : 0 };
 let hadSp = null, mySp = new Set();
 function spotSync() {
   if (view !== 'phone' || me.team == null || !S) { hadSp = null; return } const all = [];
@@ -444,8 +455,9 @@ const pairs = (p, l, w = 30) => { const a = longest(l.map(x => x[0])), b = longe
 const bigClock = () => `<span class="fl xl" data-clock data-k="clock"></span>`;
 function drawScreen() {
   if (!code || !S) return `<div class="sc"><div class="in"><h1>${C.title}</h1><p>Спершу створіть гру на сторінці ведучого в цьому ж браузері.</p></div></div>`;
-  const wait = DEMO && ui.solo && ui.said !== S.step; return scr(step()).replace('class="sc', `data-key="${S.step}${step().id === 'bq' || left() !== 0 ? '' : 'x'}" class="${wait ? 'hold ' : ''}sc`) + (snd || step().id === 'blitz' ? '' : '<button class="snd" data-a="snd">Увімкнути звук</button>');
+  const wait = DEMO && ui.solo && ui.said !== S.step; return scr(step()).replace('class="sc', `data-key="${S.step}${step().id === 'bq' || left() !== 0 ? '' : 'x'}" class="${wait ? 'hold ' : ''}sc`) + (snd || step().id === 'blitz' ? '' : '<button class="snd" data-a="snd">Увімкнути звук</button>') + (!DEMO && step().id === 'lobby' ? `<button class="snd bri" data-a="bri">Яскравість: ${['звичайна', 'вища', 'найвища'][LS.get('pb') || 0]}</button>` : '');
 }
+const cnt = '<div class="cnt3"><p>Дивіться уважно</p><i>3</i><i>2</i><i>1</i></div>';
 const half = (n, h, c = '') => `<div class="sc ${c}"><div class="half">${fig(n)}<div class="in">${h}</div></div></div>`;
 const sc = (h, c = '', k = '') => `<div class="sc ${k}"><div class="in ${c}">${h}</div></div>`;
 const who = (k, ok) => { const l = S.teams.map((_, t) => t).filter(t => [].concat(ok).includes(ver(t)?.[k])); return `<p class="mu">${l.length ? 'Відповіли правильно: ' + esc(names(l)) : 'Цього не вгадала жодна команда.'}</p>` };
@@ -457,7 +469,7 @@ function scr(s) {
     case 'film': return `<div class="sc"><video id="film" src="img/${slim() ? C.films.introv : C.films.intro}" ${slim() ? '' : 'poster="img/bell.jpg"'} ${DEMO && ui.solo && ui.said !== S.step ? '' : 'autoplay'} playsinline ${snd ? '' : 'muted'}></video></div>`;
     case 'prologue': return sc(C.portraits.length === 6 ? `<h1 style="font-size:3.8em">Хто був на борту</h1><div class="pas" style="margin:0 -1.4em">${C.order.map((k, i) => `<div style="animation-delay:${i * .25}s">${por(k, '')}<b>${C.people[k].name}</b><span>${C.people[k].job.split(/,| з /)[0]}</span></div>`).join('')}</div>` : `<h1>Хто був на борту</h1>${pairs('pas', C.order.map(k => [C.people[k].name, C.people[k].job.split(/[ ,]/)[0]]), 50)}`);
     case 'act1': case 'act3': return sc(`<div class="st" style="gap:1.8em"><h2>${s.id === 'act1' ? 'Вивчаємо докази' : 'Другий конверт'}</h2>${bigClock()}<p>${s.id === 'act1' ? 'Чотири замки. Хто відімкне першим, дістане більше балів.' : 'Нові замки й нові папери. Допитуйте будь-кого й готуйте відповідь.'}</p>${ticker ? `<div class="tick">${esc(ticker)}</div>` : ''}</div>${board()}`, 'cols');
-    case 'blitz': return L === 0 ? sc('<h1>Час!</h1><p>Чотири запитання про фото. Відповідайте в телефонах.</p>') : slim() ? `<div class="sc"><div class="in"><div class="blz"><span class="fl" style="font-size:3em" data-clock data-k="clock"></span><p>Гортайте вбік</p></div><div class="span"><img src="img/table.jpg?2" alt=""></div></div></div>` : `<div class="sc"><div class="full" style="background-image:url(img/table.jpg?2)"></div><div class="ct"><span class="fl" style="font-size:3.6em" data-clock data-k="clock"></span></div></div>`;
+    case 'blitz': return L === 0 ? sc('<h1>Час!</h1><p>Чотири запитання про фото. Відповідайте в телефонах.</p>') : slim() ? `<div class="sc"><div class="in"><div class="blz"><span class="fl" style="font-size:3em" data-clock data-k="clock"></span><p>Гортайте вбік</p></div><div class="span"><img class="dev" src="img/table.jpg?2" alt=""></div></div>${cnt}</div>` : `<div class="sc"><div class="full dev" style="background-image:url(img/table.jpg?2)"></div>${cnt}<div class="ct"><span class="fl" style="font-size:3.6em" data-clock data-k="clock"></span></div></div>`;
     case 'bq': { const b = C.blitz[s.i], n = T.filter(([, t]) => ev(t, 'bq:' + s.i)).length, ok = T.map(x => x[1]).filter(t => ev(t, 'bq:' + s.i)?.[3].o === b.a);
       return sc(`<h1 style="font-size:4.6em">${b.q}</h1><div class="ops">${b.o.map((o, i) => `<div class="${L === 0 ? i === b.a ? 'ok' : 'dim' : ''}">${o}</div>`).join('')}</div><p>${L === 0 ? ok.length ? 'По 5 балів: ' + esc(names(ok)) : 'Ніхто не вгадав.' : `Відповіли ${n} з ${S.teams.length}. Лишилося <b data-clock></b>`}</p>`, '', 'iv') }
     case 'act2': return sc(`<div class="st" style="gap:1.8em"><h2>Допит ${s.i + 1} з 5</h2>${bigClock()}<p>${L === 0 ? 'Час вийшов. Зачекайте на сигнал ведучого.' : 'Знайдіть на табло свою команду й підійдіть до пасажира.'}</p></div>${pairs('int', T.map(([n, t]) => [n, C.people[target(t, s.i)].short]))}`, 'cols');
@@ -468,13 +480,13 @@ function scr(s) {
     case 'f': return [
       () => sc(`<h1>Коли зник дзвін</h1><div class="when">${[['21:10', 'Вітрину замкнули й накрили чохлом. Дзвін на місці.'], ['21:50', 'У потязі гасне світло. Сигнальний дзвінок на дверцятах не працює.'], ['22:01', 'Світло повернулося. Чохол на місці, тож ніхто нічого не помічає.'], ['22:40', 'Провідник знімає чохол. Дзвона немає.']].map(([a, b], i) => `<div style="animation-delay:${i * .9}s">${fl('w' + i, a, 5, i === 1 || i === 2 ? 'y' : '')}<span>${b}</span></div>`).join('')}</div><p>Дзвінок не пролунав жодного разу. Отже, дзвін забрали в ці 11 хвилин темряви.</p>`),
       () => sc(`<h1 style="font-size:4.4em">П'ятеро були зайняті</h1><div class="six">${['prof', 'max', 'solomia', 'taras', 'roman'].map((k, i) => `<div style="animation-delay:${i * .6}s">${por(k, '')}<h3>${C.people[k].short}</h3><p>${C.people[k].alibi}</p></div>`).join('')}</div>`),
-      () => half(has('stefa') ? 'p-stefa.jpg' : 'table.jpg', `<h1>${C.people.stefa.name}</h1><p>Казала, що спала. Але о 21:48 замовила варення в ресторані, її хустка й кошик є на фото, а ключ висів за два кроки.</p>${who('who', 'stefa')}`),
+      () => half(has('stefa') ? 'p-stefa.jpg' : 'table.jpg', `<h1>${C.people.stefa.name}</h1><p>Казала, що спала. Але о 21:48 замовила варення в ресторані, її хустка й кошик є на фото, а ключ висів за два кроки.</p>${who('who', 'stefa')}`, 'culp'),
       () => half('cake.jpg', `<h1>Під кришкою для торта</h1><p>Торт із підставкою мав важити 4,2 кг, а ваги показали 8,3. Зайві 4,1 кг – це точна вага дзвона.</p><p>Світло вимкнув кухар Роман, син пані Стефи.</p>${who('where', 'cake')}${who('help', ['roman', 'chief']).replace('Відповіли правильно', 'Знали, хто допоміг').replace('Цього не вгадала жодна команда.', '')}`),
       () => `<div class="sc iv"><div class="half"><span class="fig"><video src="img/${C.films.old}" autoplay muted loop playsinline></video></span><div class="in"><h1>31 грудня 1986 року</h1><p>Молодий провідник Тарас затримав потяг на 11 хвилин, щоб швидка забрала жінку до лікарні. Його покарали. Тієї ночі народився Роман.</p><p>Сьогодні в Тараса останній рейс. Пані Стефа взяла дзвін, щоб нарешті вигравіювати на ньому подяку: "Тарасові, за 11 хвилин. 1986–2026".</p>${who('why', 'thanks')}</div></div></div>`,
       () => sc(`<div class="tw">${C.twist.clues.map(([t, a, b, c], i) => `<div style="animation-delay:${i * 1.1}s,9s"><small>${t}</small><p><i>${a}</i><b>${b}</b><i>${c}</i></p></div>`).join('')}</div><div class="late"><h1>${C.twist.t}</h1></div><div class="late2"><p style="font-size:1.8em">${C.twist.x}</p></div>`, 'twist')][s.i]();
-    case 'podium': return sc(`<h1 style="font-size:4.6em">Найкращі детективи</h1><div class="board" ${fit(longest(S.teams) + 6, 46)}>${standing(true).map((x, i) => `<div class="r" data-t="${x.t}">${fl('pn' + i, i + 1 + ' ' + x.n, longest(S.teams) + 2, i ? '' : 'y')}${flr('ps' + i, x.s, 3, i ? '' : 'y')}</div>`).join('')}</div>`);
+    case 'podium': return sc(`<h1 style="font-size:4.6em">Найкращі детективи</h1><div class="board" ${fit(longest(S.teams) + 6, 46)}>${standing(true).map((x, i) => `<div class="r pr" style="--d:${(S.teams.length - 1 - i) * 1.1 + .5}s" data-t="${x.t}">${fl('pn' + i, i + 1 + ' ' + x.n, longest(S.teams) + 2, i ? '' : 'y')}${flr('ps' + i, x.s, 3, i ? '' : 'y')}</div>`).join('')}</div>`);
     case 'story': return sc(`<h1 style="font-size:3.6em">${C.story.t}</h1><div class="sto">${C.story.x.map(([a, b], i) => `<div style="animation-delay:${1 + i * (DEMO && ui.solo ? 2 : 9)}s"><b>${a}</b><span>${b}</span></div>`).join('')}</div>`);
-    case 'thought': return sc(`${C.thought.x.map(x => `<p style="font-size:2em">${x}</p>`).join('')}<h1 style="font-size:7em">${C.thought.q}</h1><p style="font-size:1.7em">${C.thought.act}</p>`, '', 'iv');
+    case 'thought': return sc(`${C.thought.x.map(x => `<p style="font-size:2em">${x}</p>`).join('')}<h1 style="font-size:7em">${C.thought.q}</h1><p style="font-size:1.7em">${C.thought.act}</p>`, 'slow', 'iv');
   } return '';
 }
 
@@ -557,6 +569,7 @@ const A = {
   over() { dlg('<h2>Завершити гру?</h2><p style="margin:12px 0 20px">Ця сторінка повернеться на початок. На екрані й у телефонах лишиться остання думка вечора. Повернутися до цієї гри з пульта вже не вийде.</p><button class="btn" data-a="new">Завершити гру</button>') },
   howto() { dlg('<h2 style="margin-bottom:20px">Як вести гру</h2>' + rulesHtml(C.hostRules)) }, rules() { dlg('<h2 style="margin-bottom:20px">Правила</h2>' + rulesHtml(C.rules)) },
   filmend() {}, qr() { dlg(`<h2 style="margin-bottom:8px">Керування з телефона</h2><p style="margin-bottom:16px">Відскануйте своїм телефоном. Гравцям цей код не показуйте.</p>${qr(base() + '#h-' + code + '-' + hostKey)}`) },
+  bri() { LS.set('pb', ((LS.get('pb') || 0) + 1) % 3); bri() },
   snd() { loud(); const v = document.getElementById('film'); if (v) { v.muted = false; v.currentTime = 0; v.play().catch(() => {}) } else ding(1) }
 };
 document.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; if (b.dataset.busy) return; b.dataset.busy = 1; try { await A[b.dataset.a]?.(b.dataset.v, b, e) } finally { delete b.dataset.busy } draw() });

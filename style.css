@@ -208,3 +208,37 @@ html{overflow-x:clip;overscroll-behavior:none}body{overscroll-behavior:none;touc
 @media(max-width:760px),(orientation:portrait){.sc .bls>*{--ch:572!important;background:url(img/beam.webp) 0 calc(var(--u)*-84)/calc(var(--u)*440) calc(var(--u)*182) repeat-x}.sc .hk{top:calc(var(--u)*36)}.sc .bl{top:calc(var(--u)*146)}.sc .bls b{font-size:1.35rem}}
 .bcd{display:inline-block;min-width:1.2em;color:var(--go);font-variant-numeric:tabular-nums}
 .sc .bls.dim .bl{filter:brightness(.3)}.sc .bls.dim b{opacity:.35}
+
+/* проєктор: більше світла, товщі літери, помітніше табло */
+.sc{--mu:#ced4e0;font-weight:450;animation:scn .6s ease both}.sc.iv{--mu:#444d61}.sc.iv .mu{color:#444d61}.sc h1,.sc h2,.sc h3,.sc .pas b,.sc .rules b,.sc .sto b{font-weight:600}
+@keyframes scn{from{opacity:0}}
+.sc .fig img:first-child,.sc .full{filter:brightness(1.25) saturate(1.04)}.sc .fig{background:none}
+.sc .fl{font-weight:700}.sc .fl i{background:linear-gradient(#3a4a6d 0 49%,#0a1020 49% 52%,#2e3b5a 52%)}.sc.wn .fl i{background:linear-gradient(#8e2640 0 49%,#35060f 49% 52%,#7a1c34 52%)}.sc .fl i.t::before{background:#506390}.sc .fl .c{background:none!important}
+.sc .rules span{font-size:1.5em}.sc .pas span{font-size:1.35em;line-height:1.25;display:block;margin-top:.2em}.sc .six p{font-size:1.18em;line-height:1.36}.sc .six .fig{margin-bottom:.7em}.sc .tw small{font-size:1.2em;color:#444d61}
+.sc .ops div{font-weight:500;background:#0b12221f}.sc .bls .bl{filter:brightness(1.05)}.sc .bls .on .bl{filter:brightness(1.75) drop-shadow(0 0 30px #ffcf7a)}.sc .bls.dim .bl{filter:brightness(.42)}.sc .bls.dim b{opacity:.55}.sc .mlamp img{filter:brightness(.3) saturate(.5)}.sc .mlamp.on img{filter:brightness(1.45)}.sc .mpos i:not(.on){color:var(--mu)}
+html[data-pb="1"] .sc{filter:brightness(1.22)}html[data-pb="2"] .sc{filter:brightness(1.5) contrast(.96)}.bri{right:auto;left:1.4em}
+/* поява на екрані */
+:where(.sc .in>*){animation:rise .8s .12s var(--ease) both}:where(.sc .in>*:nth-child(2)){animation-delay:.28s}:where(.sc .in>*:nth-child(3)){animation-delay:.44s}:where(.sc .in>*:nth-child(n+4)){animation-delay:.6s}@keyframes rise{from{opacity:0;transform:translateY(1.1em)}}
+.sc .in>h1:first-child{animation:wipe .9s .1s cubic-bezier(.6,0,.2,1) both}@keyframes wipe{from{clip-path:inset(-.2em 100% -.3em -.1em)}to{clip-path:inset(-.2em -.4em -.3em -.1em)}}
+.half>.fig{animation:lamp 1.7s ease-out both}@keyframes lamp{0%{filter:brightness(0)}18%{filter:brightness(.55)}26%{filter:brightness(.12)}100%{filter:brightness(1)}}
+.culp .half>.fig{animation-duration:3.4s}.culp .in>h1:first-child{animation-delay:2s;animation-duration:1.4s}.culp .in>*{animation-delay:3.2s}
+.sc .pas .fig,.sc .six .fig{animation:lamp 1.5s ease-out both;animation-delay:inherit}
+.sc .rules li{animation:rise .8s var(--ease) both}.sc .rules li:nth-child(2){animation-delay:.25s}.sc .rules li:nth-child(3){animation-delay:.5s}.sc .rules li:nth-child(4){animation-delay:.75s}
+.sc .ops>div{animation:rise .55s .35s var(--ease) both}.sc .ops>div:nth-child(2){animation-delay:.45s}.sc .ops>div:nth-child(3){animation-delay:.55s}.sc .ops>div:nth-child(4){animation-delay:.65s}.sc .ops .ok{box-shadow:0 0 0 .18em var(--go);transition:.5s,box-shadow .5s .1s}
+.pr{animation:rise .8s var(--d) var(--ease) both}.pr:first-child{animation:champ 1.5s var(--d) var(--ease) both}@keyframes champ{0%{opacity:0;transform:scale(.9)}45%{opacity:1;transform:scale(1.03);filter:drop-shadow(0 0 1.6em #ffcf7a)}100%{transform:none;filter:drop-shadow(0 0 .5em #ffcf7a66)}}
+.slow>*{animation:rise 1.6s ease both!important}.slow>*:nth-child(2){animation-delay:2.4s!important}.slow>*:nth-child(3){animation-delay:4.8s!important}.slow>*:nth-child(n+4){animation-delay:7.2s!important}
+/* світлина проявляється */
+.dev{animation:dev 3s linear both}@keyframes dev{0%,22%{filter:brightness(.1) blur(22px) sepia(1)}60%{filter:brightness(.55) blur(9px) sepia(.8)}100%{filter:brightness(1.25) blur(0) sepia(0)}}
+.cnt3{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none;color:#fff;text-shadow:0 .1em .8em #000c;animation:gone .35s 2.85s both}.cnt3 p{font:600 4.6em/1 Cor!important;margin-bottom:.25em}.cnt3 i{grid-area:2/1;font:500 9em/1 Jost;opacity:0;animation:num 1s both}.cnt3 i:nth-of-type(2){animation-delay:1s}.cnt3 i:nth-of-type(3){animation-delay:2s}@keyframes num{0%{opacity:0;transform:scale(1.5)}20%,75%{opacity:1;transform:none}100%{opacity:0;transform:scale(.8)}}
+.sc .ct{animation:rise .5s 3s both}
+/* телефон: сторінки, картки, повідомлення */
+.ph .pad,.ph .now{animation:page .42s var(--ease)}@keyframes page{from{opacity:0;transform:translateY(12px)}}
+.tile,.ph .pad .row,.ph .pad>.opt{animation:page .45s var(--ease) backwards}.tile:nth-child(2),.row:nth-child(2),.pad>.opt:nth-of-type(2){animation-delay:.05s}.tile:nth-child(3),.row:nth-child(3),.pad>.opt:nth-of-type(3){animation-delay:.1s}.tile:nth-child(4),.row:nth-child(4),.pad>.opt:nth-of-type(4){animation-delay:.15s}.tile:nth-child(n+5),.row:nth-child(n+5){animation-delay:.2s}
+.tile,.opt,.chip,.mini{transition:transform .16s var(--ease),background .2s,opacity .2s}.tile:active,.opt:active:not([disabled]){transform:scale(.97)}.chip:active,.mini:active{transform:scale(.94)}.tabs .on::after{animation:tab .3s var(--ease)}@keyframes tab{from{transform:scaleX(0)}}
+.wt{display:flex;flex-direction:column;justify-content:space-between;min-height:calc(100dvh - 78px);margin-bottom:-48px;overflow:hidden}.wt>.pad.st{text-align:center;padding-top:13vh}.wt .row{text-align:left}.wt>.pad:has(.row){text-align:left;padding-top:28px}.wt>.fig{border-radius:0;background:none;flex:none;margin-top:-20px;-webkit-mask:linear-gradient(#0000,#000 48%);mask:linear-gradient(#0000,#000 48%);animation:lamp 2.2s ease-out both}.wt>.fig img{width:calc(100% + 120px);max-width:none;margin-left:-60px}
+.late1>*{animation:rise .9s var(--d) var(--ease) both}.won h1{color:#f3cd86}.won p{font-size:1.2rem;font-weight:500}
+.hostm{background:#f3cd86;animation:up .45s var(--ease),nudge .5s .5s 2}@keyframes nudge{20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}.hostm p{font-size:1.12rem}
+.edge{position:fixed;inset:0;z-index:90;pointer-events:none;box-shadow:inset 0 0 0 5px #f3cd86,inset 0 0 70px #f3cd86aa;animation:edge .85s ease-in-out 3 both}@keyframes edge{0%,100%{opacity:0}35%{opacity:1}}
+@media(max-width:760px),(orientation:portrait){.cnt3 p{font-size:3em!important}.sc .six p,.sc .pas span{font-size:1.15em}}
+@media(prefers-reduced-motion:reduce){.dev{animation-duration:3s!important}.cnt3 i{animation-duration:1s!important}}
+@media(min-width:761px) and (orientation:landscape){.sc .in:has(.tw){padding-block:1.6em;gap:1.1em;font-size:.9em}.sc.slow .in,.sc .in.slow{padding-block:2em;gap:1.2em}}
